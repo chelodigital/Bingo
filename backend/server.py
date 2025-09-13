@@ -746,6 +746,61 @@ async def get_purchase_status(session_id: str, current_user: User = Depends(get_
         "currency": checkout_status.currency
     }
 
+@api_router.get("/game/live-status")
+async def get_live_game_status(current_user: User = Depends(get_current_user)):
+    """Get live game status for clients"""
+    current_game = await get_or_create_active_game()
+    
+    # Get user's cards for current game
+    user_purchases = await db.purchases.find({
+        "user_id": current_user.id,
+        "game_id": current_game.id,
+        "payment_status": "paid"
+    }).to_list(1000)
+    
+    user_cards = []
+    for purchase in user_purchases:
+        cards = await db.bingo_cards.find({
+            "id": {"$in": purchase["card_ids"]}
+        }).to_list(1000)
+        
+        for card in cards:
+            # Check for wins
+            line_win = check_line_win(card["numbers"], current_game.drawn_numbers)
+            full_card_win = check_full_card_win(card["numbers"], current_game.drawn_numbers)
+            
+            # Get actual winnings
+            winner_line = await db.winners.find_one({
+                "card_id": card["id"],
+                "prize_type": "line"
+            })
+            winner_full = await db.winners.find_one({
+                "card_id": card["id"],
+                "prize_type": "full_card"
+            })
+            
+            card["has_line_win"] = line_win
+            card["has_full_card_win"] = full_card_win
+            card["line_prize_won"] = winner_line["prize_amount"] if winner_line else 0.0
+            card["full_card_prize_won"] = winner_full["prize_amount"] if winner_full else 0.0
+        
+        user_cards.extend(cards)
+    
+    # Get recent winners to show notifications
+    recent_winners = await db.winners.find({
+        "game_id": current_game.id
+    }).sort("created_at", -1).limit(10).to_list(10)
+    
+    return {
+        "game": current_game,
+        "drawn_numbers": current_game.drawn_numbers,
+        "user_cards": user_cards,
+        "recent_winners": recent_winners,
+        "total_numbers_drawn": len(current_game.drawn_numbers),
+        "game_status": "completed" if current_game.is_completed else "active",
+        "last_number": current_game.drawn_numbers[-1] if current_game.drawn_numbers else None
+    }
+
 @api_router.get("/user/cards")
 async def get_user_cards(current_user: User = Depends(get_current_user)):
     """Get cards owned by current user"""

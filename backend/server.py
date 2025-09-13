@@ -341,12 +341,23 @@ async def get_or_create_active_game() -> Game:
     if active_game:
         return Game(**active_game)
     
-    # Create new game
+    # Create new game with empty drawn numbers
     game_name = f"Partida {datetime.now().strftime('%Y%m%d-%H%M')}"
-    game = Game(name=game_name)
+    game = Game(
+        name=game_name,
+        drawn_numbers=[],  # Start with zero numbers drawn
+        is_active=True,
+        is_completed=False,
+        total_sales=0.0,
+        line_prize_amount=0.0,
+        full_card_prize_amount=0.0,
+        admin_profit=0.0,
+        line_winners_count=0,
+        full_card_winners_count=0
+    )
     await db.games.insert_one(game.model_dump())
     
-    # Generate 500 cards for this game
+    # Generate cards for this game
     await generate_cards_for_game(game.id, TOTAL_CARDS)
     
     return game

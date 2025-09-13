@@ -62,41 +62,97 @@ class SpanishBingoAPITester:
         """Test the root API endpoint"""
         return self.run_test("Root API Endpoint", "GET", "", 200)
 
-    def test_generate_cards(self, count=10):
-        """Test card generation"""
+    def test_admin_login(self):
+        """Test admin login"""
+        login_data = {
+            "email": "admin@bingo.com",
+            "password": "admin123"
+        }
+        
         success, response = self.run_test(
-            f"Generate {count} Cards",
+            "Admin Login",
             "POST",
-            f"cards/generate/{count}",
+            "auth/login",
+            200,
+            data=login_data
+        )
+        
+        if success and 'access_token' in response:
+            self.admin_token = response['access_token']
+            print(f"   ✅ Admin logged in successfully")
+            print(f"   Admin user: {response.get('user', {}).get('name', 'N/A')}")
+            print(f"   Is admin: {response.get('user', {}).get('is_admin', False)}")
+            return True
+        return False
+
+    def test_user_registration(self):
+        """Test user registration"""
+        timestamp = datetime.now().strftime('%H%M%S')
+        user_data = {
+            "email": f"testuser_{timestamp}@example.com",
+            "name": f"Test User {timestamp}",
+            "password": "testpass123"
+        }
+        
+        success, response = self.run_test(
+            "User Registration",
+            "POST",
+            "auth/register",
+            200,
+            data=user_data
+        )
+        
+        if success and 'access_token' in response:
+            self.user_token = response['access_token']
+            print(f"   ✅ User registered successfully")
+            print(f"   User: {response.get('user', {}).get('name', 'N/A')}")
+            return True
+        return False
+
+    def test_get_current_user(self):
+        """Test getting current user info"""
+        if not self.user_token:
+            print("❌ No user token available")
+            return False
+            
+        return self.run_test(
+            "Get Current User",
+            "GET",
+            "auth/me",
+            200,
+            token=self.user_token
+        )
+
+    def test_game_stats(self):
+        """Test getting game statistics"""
+        return self.run_test(
+            "Game Statistics",
+            "GET",
+            "game/stats",
             200
         )
-        if success and 'cards' in response:
-            self.generated_cards.extend(response['cards'])
-            print(f"   Generated {len(response['cards'])} cards")
-            # Validate Spanish bingo card format
-            if response['cards']:
-                card = response['cards'][0]
-                if 'numbers' in card and len(card['numbers']) == 3:
-                    print(f"   ✅ Card format valid: 3x9 grid")
-                    # Check if numbers are in valid ranges
-                    valid_format = True
-                    for row in card['numbers']:
-                        if len(row) != 9:
-                            valid_format = False
-                            break
-                    if valid_format:
-                        print(f"   ✅ Spanish bingo format validated")
-                    else:
-                        print(f"   ❌ Invalid card format")
-        return success
+
+    def test_game_instructions(self):
+        """Test getting game instructions"""
+        return self.run_test(
+            "Game Instructions",
+            "GET",
+            "game/instructions",
+            200
+        )
 
     def test_get_available_cards(self):
-        """Test getting available cards"""
+        """Test getting available cards (requires auth)"""
+        if not self.user_token:
+            print("❌ No user token available")
+            return False, []
+            
         success, response = self.run_test(
             "Get Available Cards",
             "GET",
             "cards/available",
-            200
+            200,
+            token=self.user_token
         )
         if success:
             print(f"   Found {len(response)} available cards")
@@ -105,13 +161,50 @@ class SpanishBingoAPITester:
                 print(f"   Sample card: {card.get('card_number', 'N/A')}")
         return success, response
 
+    def test_get_random_cards(self):
+        """Test getting random cards"""
+        if not self.user_token:
+            print("❌ No user token available")
+            return False
+            
+        success, response = self.run_test(
+            "Get Random Cards",
+            "GET",
+            "cards/random/3",
+            200,
+            token=self.user_token
+        )
+        
+        if success:
+            print(f"   Got {len(response)} random cards")
+            if response:
+                # Validate Spanish bingo card format
+                card = response[0]
+                if 'numbers' in card and len(card['numbers']) == 3:
+                    print(f"   ✅ Card format valid: 3x9 grid")
+                    # Check if each row has exactly 5 numbers
+                    valid_format = True
+                    for row in card['numbers']:
+                        if len(row) != 9:
+                            valid_format = False
+                            break
+                        non_zero_count = sum(1 for x in row if x != 0)
+                        if non_zero_count != 5:
+                            print(f"   ⚠️ Row has {non_zero_count} numbers (should be 5)")
+                    if valid_format:
+                        print(f"   ✅ Spanish bingo format validated")
+        return success
+
     def test_create_purchase(self):
         """Test creating a purchase"""
+        if not self.user_token:
+            print("❌ No user token available")
+            return False
+            
         purchase_data = {
-            "customer_email": f"test_{datetime.now().strftime('%H%M%S')}@example.com",
-            "customer_name": "Test Customer",
             "card_count": 2,
-            "host_url": self.base_url
+            "host_url": self.base_url,
+            "is_random": True
         }
         
         success, response = self.run_test(
@@ -119,103 +212,86 @@ class SpanishBingoAPITester:
             "POST",
             "purchase/create",
             200,
-            data=purchase_data
+            data=purchase_data,
+            token=self.user_token
         )
         
         if success and 'session_id' in response:
+            self.session_id = response['session_id']
             print(f"   ✅ Stripe session created: {response['session_id']}")
-            return success, response['session_id']
-        return success, None
+            print(f"   Checkout URL: {response.get('checkout_url', 'N/A')}")
+            return True
+        return False
 
-    def test_purchase_status(self, session_id):
+    def test_purchase_status(self):
         """Test checking purchase status"""
-        if not session_id:
-            print("❌ No session ID provided for status check")
+        if not self.session_id or not self.user_token:
+            print("❌ No session ID or user token available")
             return False
             
         return self.run_test(
             "Check Purchase Status",
             "GET",
-            f"purchase/status/{session_id}",
-            200
-        )
-
-    def test_create_game(self):
-        """Test creating a bingo game"""
-        game_data = {
-            "game_name": f"Test Game {datetime.now().strftime('%H%M%S')}"
-        }
-        
-        success, response = self.run_test(
-            "Create Bingo Game",
-            "POST",
-            "games/create",
+            f"purchase/status/{self.session_id}",
             200,
-            data=game_data
+            token=self.user_token
+        )
+
+    def test_user_cards(self):
+        """Test getting user's cards"""
+        if not self.user_token:
+            print("❌ No user token available")
+            return False
+            
+        return self.run_test(
+            "Get User Cards",
+            "GET",
+            "user/cards",
+            200,
+            token=self.user_token
+        )
+
+    def test_admin_dashboard(self):
+        """Test admin dashboard"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False
+            
+        success, response = self.run_test(
+            "Admin Dashboard",
+            "GET",
+            "admin/dashboard",
+            200,
+            token=self.admin_token
         )
         
-        if success and 'id' in response:
-            self.created_games.append(response)
-            print(f"   ✅ Game created with ID: {response['id']}")
-        return success
-
-    def test_get_active_games(self):
-        """Test getting active games"""
-        success, response = self.run_test(
-            "Get Active Games",
-            "GET",
-            "games/active",
-            200
-        )
         if success:
-            print(f"   Found {len(response)} active games")
-        return success, response
-
-    def test_draw_number(self):
-        """Test drawing a number in a game"""
-        if not self.created_games:
-            print("❌ No games available for number drawing")
-            return False
-            
-        game_id = self.created_games[0]['id']
-        draw_data = {"game_id": game_id}
-        
-        success, response = self.run_test(
-            "Draw Number",
-            "POST",
-            "games/draw",
-            200,
-            data=draw_data
-        )
-        
-        if success and 'drawn_number' in response:
-            print(f"   ✅ Drew number: {response['drawn_number']}")
-            print(f"   Total drawn: {response.get('total_drawn', 0)}")
-            print(f"   New winners: {len(response.get('new_winners', []))}")
+            print(f"   Current game: {response.get('current_game', {}).get('name', 'N/A')}")
+            stats = response.get('stats', {})
+            print(f"   Cards sold: {stats.get('cards_sold', 0)}")
+            print(f"   Total sales: €{stats.get('total_sales', 0):.2f}")
+            print(f"   Admin profit: €{stats.get('admin_profit', 0):.2f}")
         return success
 
-    def test_admin_sales(self):
-        """Test admin sales endpoint"""
-        return self.run_test(
-            "Admin Sales Data",
-            "GET",
-            "admin/sales",
-            200
-        )
-
-    def test_game_winners(self):
-        """Test getting winners for a game"""
-        if not self.created_games:
-            print("❌ No games available for winner check")
+    def test_admin_draw_number(self):
+        """Test admin drawing a number"""
+        if not self.admin_token:
+            print("❌ No admin token available")
             return False
             
-        game_id = self.created_games[0]['id']
-        return self.run_test(
-            "Get Game Winners",
-            "GET",
-            f"games/{game_id}/winners",
-            200
+        success, response = self.run_test(
+            "Admin Draw Number",
+            "POST",
+            "admin/draw-number",
+            200,
+            token=self.admin_token
         )
+        
+        if success:
+            print(f"   ✅ Drew number: {response.get('drawn_number', 'N/A')}")
+            print(f"   Total drawn: {response.get('total_drawn', 0)}")
+            print(f"   New winners: {response.get('new_winners', 0)}")
+        return success
 
 def main():
     print("🎱 Spanish Bingo Lottery API Testing")

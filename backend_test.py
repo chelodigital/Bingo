@@ -437,6 +437,9 @@ def main():
     if admin_login_success:
         tester.test_admin_dashboard()
         tester.test_admin_draw_number()
+        tester.test_admin_manual_draw()
+        tester.test_admin_manual_draw_validation()
+        tester.test_admin_generate_cards()
     
     # Final results
     print("\n" + "=" * 50)

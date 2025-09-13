@@ -2014,6 +2014,11 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     return <Navigate to="/game" replace />;
   }
 
+  // If admin tries to access client routes, redirect to admin
+  if (user.is_admin && !adminOnly && window.location.pathname !== '/login') {
+    return <Navigate to="/admin" replace />;
+  }
+
   return (
     <>
       {adminOnly ? <AdminNavbar /> : <ClientNavbar />}

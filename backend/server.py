@@ -43,7 +43,7 @@ api_router = APIRouter(prefix="/api")
 # Game configuration
 BINGO_PRICE = 5.0  # Price per bingo card in EUR
 BINGO_CURRENCY = "eur"
-TOTAL_CARDS = 500  # Total cards available per game
+TOTAL_CARDS = 2000  # Total cards available per game - increased capacity
 ADMIN_PROFIT_PERCENTAGE = 20  # Admin keeps 20% of sales
 
 # Security functions

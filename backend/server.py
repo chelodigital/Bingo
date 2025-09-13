@@ -213,6 +213,9 @@ class AdminCreateRequest(BaseModel):
     admin_password: str
     admin_secret_key: str = "ADMIN_CREATE_SECRET_2024"
 
+class AdminTakeCardsRequest(BaseModel):
+    card_ids: List[str]
+
 # Utility functions
 def generate_unique_bingo_card(existing_cards_set: set = None) -> List[List[int]]:
     """Generate a unique Spanish bingo card (3x9 with numbers 1-90)"""

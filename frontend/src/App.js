@@ -198,7 +198,7 @@ const LoginForm = () => {
 
     try {
       const result = isLogin 
-        ? await login(formData.email, formData.password)
+        ? await login(formData.email, formData.password, navigate)
         : await register(formData.email, formData.name, formData.password);
 
       if (!result.success) {

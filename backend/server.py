@@ -548,15 +548,32 @@ async def get_game_instructions():
     }
 
 @api_router.get("/cards/available")
-async def get_available_cards(current_user: User = Depends(get_current_user)):
-    """Get available cards for current game"""
+async def get_available_cards(page: int = 1, limit: int = 50, current_user: User = Depends(get_current_user)):
+    """Get available cards for current game with pagination"""
     current_game = await get_or_create_active_game()
+    
+    # Calculate skip value for pagination
+    skip = (page - 1) * limit
+    max_limit = min(limit, 100)  # Cap at 100 cards per request
+    
+    # Get total count for pagination info
+    total_available = await db.bingo_cards.count_documents({
+        "game_id": current_game.id,
+        "is_sold": False
+    })
+    
     cards = await db.bingo_cards.find({
         "game_id": current_game.id,
         "is_sold": False
-    }).limit(50).to_list(50)  # Limit for performance
+    }).skip(skip).limit(max_limit).to_list(max_limit)
     
-    return [BingoCard(**card) for card in cards]
+    return {
+        "cards": [BingoCard(**card) for card in cards],
+        "total_available": total_available,
+        "page": page,
+        "limit": max_limit,
+        "total_pages": (total_available + max_limit - 1) // max_limit
+    }
 
 @api_router.get("/cards/random/{count}")
 async def get_random_cards(count: int, current_user: User = Depends(get_current_user)):

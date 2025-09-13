@@ -59,7 +59,7 @@ const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (email, password) => {
+  const login = async (email, password, navigate) => {
     try {
       const response = await axios.post(`${API}/auth/login`, { email, password });
       const { access_token, user: userData } = response.data;
@@ -68,6 +68,13 @@ const AuthProvider = ({ children }) => {
       setUser(userData);
       localStorage.setItem('token', access_token);
       axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+      
+      // Auto-redirect based on user type
+      if (userData.is_admin && navigate) {
+        navigate('/admin');
+      } else if (navigate) {
+        navigate('/game');
+      }
       
       return { success: true };
     } catch (error) {

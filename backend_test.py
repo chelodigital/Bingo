@@ -295,6 +295,112 @@ class SpanishBingoAPITester:
             print(f"   ✅ Drew number: {response.get('drawn_number', 'N/A')}")
             print(f"   Total drawn: {response.get('total_drawn', 0)}")
             print(f"   New winners: {response.get('new_winners', 0)}")
+            print(f"   Game stopped: {response.get('game_stopped', False)}")
+        return success
+
+    def test_admin_manual_draw(self):
+        """Test admin manual number entry"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False
+        
+        # Get current game ID first
+        success, dashboard_data = self.run_test(
+            "Get Dashboard for Game ID",
+            "GET",
+            "admin/dashboard",
+            200,
+            token=self.admin_token
+        )
+        
+        if not success:
+            print("❌ Could not get game ID")
+            return False
+            
+        game_id = dashboard_data.get('current_game', {}).get('id')
+        if not game_id:
+            print("❌ No active game found")
+            return False
+            
+        # Test manual number entry
+        manual_data = {
+            "game_id": game_id,
+            "number": 15
+        }
+        
+        success, response = self.run_test(
+            "Admin Manual Draw",
+            "POST",
+            "admin/manual-draw",
+            200,
+            data=manual_data,
+            token=self.admin_token
+        )
+        
+        if success:
+            print(f"   ✅ Manually drew number: {response.get('drawn_number', 'N/A')}")
+            print(f"   Total drawn: {response.get('total_drawn', 0)}")
+            print(f"   New winners: {response.get('new_winners', 0)}")
+            print(f"   Game stopped: {response.get('game_stopped', False)}")
+        return success
+
+    def test_admin_manual_draw_validation(self):
+        """Test manual number entry validation"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False
+        
+        # Get current game ID first
+        success, dashboard_data = self.run_test(
+            "Get Dashboard for Game ID",
+            "GET",
+            "admin/dashboard",
+            200,
+            token=self.admin_token
+        )
+        
+        if not success:
+            return False
+            
+        game_id = dashboard_data.get('current_game', {}).get('id')
+        
+        # Test invalid number (outside 1-90)
+        invalid_data = {
+            "game_id": game_id,
+            "number": 95  # Invalid - should be 1-90
+        }
+        
+        success, response = self.run_test(
+            "Admin Manual Draw - Invalid Number",
+            "POST",
+            "admin/manual-draw",
+            400,  # Should fail with 400
+            data=invalid_data,
+            token=self.admin_token
+        )
+        
+        if success:
+            print(f"   ✅ Correctly rejected invalid number")
+        return success
+
+    def test_admin_generate_cards(self):
+        """Test generating additional cards"""
+        if not self.admin_token:
+            print("❌ No admin token available")
+            return False
+            
+        success, response = self.run_test(
+            "Admin Generate More Cards",
+            "POST",
+            "admin/generate-more-cards?count=100",
+            200,
+            token=self.admin_token
+        )
+        
+        if success:
+            print(f"   ✅ Generated cards: {response.get('new_cards_generated', 0)}")
+            print(f"   Starting number: {response.get('starting_number', 'N/A')}")
+            print(f"   Ending number: {response.get('ending_number', 'N/A')}")
         return success
 
 def main():

@@ -155,10 +155,14 @@ class SpanishBingoAPITester:
             token=self.user_token
         )
         if success:
-            print(f"   Found {len(response)} available cards")
-            if response:
-                card = response[0]
-                print(f"   Sample card: {card.get('card_number', 'N/A')}")
+            cards = response.get('cards', response) if isinstance(response, dict) else response
+            if isinstance(cards, list):
+                print(f"   Found {len(cards)} available cards")
+                if cards:
+                    card = cards[0]
+                    print(f"   Sample card: {card.get('card_number', 'N/A')}")
+            else:
+                print(f"   Response format: {type(cards)}")
         return success, response
 
     def test_get_random_cards(self):

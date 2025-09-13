@@ -1017,6 +1017,7 @@ async def admin_draw_number(current_admin: User = Depends(get_current_admin_user
         "new_winners": len(winners_result["new_winners"]),
         "winners": winners_result["new_winners"],
         "game_stopped": winners_result["game_stopped"],
+        "game_paused": winners_result["game_paused"],
         "stop_reason": winners_result["stop_reason"],
         "winner_details": winners_result["winner_details"]
     }

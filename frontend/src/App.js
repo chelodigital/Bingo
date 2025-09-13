@@ -417,6 +417,9 @@ const HomePage = () => {
   const [isRandom, setIsRandom] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalAvailable, setTotalAvailable] = useState(0);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -425,12 +428,14 @@ const HomePage = () => {
     } else {
       fetchAvailableCards();
     }
-  }, [isRandom, cardCount]);
+  }, [isRandom, cardCount, currentPage]);
 
-  const fetchAvailableCards = async () => {
+  const fetchAvailableCards = async (page = currentPage) => {
     try {
-      const response = await axios.get(`${API}/cards/available`);
-      setAvailableCards(response.data);
+      const response = await axios.get(`${API}/cards/available?page=${page}&limit=60`);
+      setAvailableCards(response.data.cards || response.data);
+      setTotalPages(response.data.total_pages || 1);
+      setTotalAvailable(response.data.total_available || response.data.length);
       setSelectedCards([]);
     } catch (error) {
       console.error("Error fetching cards:", error);
@@ -439,13 +444,18 @@ const HomePage = () => {
   };
 
   const fetchRandomCards = async () => {
+    if (cardCount > 200) {
+      setError("Máximo 200 cartones por compra");
+      return;
+    }
+    
     try {
       const response = await axios.get(`${API}/cards/random/${cardCount}`);
       setAvailableCards(response.data);
       setSelectedCards(response.data); // Auto-select random cards
     } catch (error) {
       console.error("Error fetching random cards:", error);
-      setError("Error al cargar cartones aleatorios");
+      setError("Error al cargar cartones aleatorios: " + (error.response?.data?.detail || "Error desconocido"));
     }
   };
 

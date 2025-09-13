@@ -182,8 +182,12 @@ const LoginForm = () => {
 
       if (!result.success) {
         setError(result.error);
+      } else {
+        // Success - user will be redirected by the AuthProvider
+        console.log('Login/Register successful');
       }
     } catch (err) {
+      console.error('Submit error:', err);
       setError('Error de conexión');
     } finally {
       setLoading(false);

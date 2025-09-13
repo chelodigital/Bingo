@@ -803,6 +803,8 @@ const AdminPanel = () => {
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [drawingNumber, setDrawingNumber] = useState(false);
+  const [manualNumber, setManualNumber] = useState("");
+  const [gameNotification, setGameNotification] = useState(null);
   const { user } = useAuth();
 
   useEffect(() => {

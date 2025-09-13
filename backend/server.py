@@ -582,9 +582,9 @@ async def get_random_cards(count: int, current_user: User = Depends(get_current_
 @api_router.post("/purchase/create")
 async def create_purchase(request: PurchaseRequest, current_user: User = Depends(get_current_user)):
     """Create a purchase and initiate Stripe checkout"""
-    # Validate card count
-    if request.card_count < 1 or request.card_count > 50:
-        raise HTTPException(status_code=400, detail="Card count must be between 1 and 50")
+    # Validate card count - increased limit for bulk purchases
+    if request.card_count < 1 or request.card_count > 200:
+        raise HTTPException(status_code=400, detail="Card count must be between 1 and 200")
     
     current_game = await get_or_create_active_game()
     

@@ -979,6 +979,7 @@ const AdminPanel = () => {
   const [selectedCards, setSelectedCards] = useState([]);
   const [adminCards, setAdminCards] = useState([]);
   const [showCardSelection, setShowCardSelection] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {

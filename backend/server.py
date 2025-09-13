@@ -1252,6 +1252,26 @@ async def admin_generate_more_cards(count: int, current_admin: User = Depends(ge
         "ending_number": start_number + count - 1
     }
 
+@api_router.post("/admin/pause-game")
+async def admin_pause_game(current_admin: User = Depends(get_current_admin_user)):
+    """Pause/unpause the current game"""
+    current_game = await get_or_create_active_game()
+    
+    if current_game.is_completed:
+        raise HTTPException(status_code=400, detail="Cannot pause a completed game")
+    
+    new_pause_state = not current_game.is_paused
+    
+    await db.games.update_one(
+        {"id": current_game.id},
+        {"$set": {"is_paused": new_pause_state}}
+    )
+    
+    return {
+        "message": f"Game {'paused' if new_pause_state else 'resumed'}",
+        "is_paused": new_pause_state
+    }
+
 @api_router.post("/admin/restart-game")
 async def admin_restart_game(current_admin: User = Depends(get_current_admin_user)):
     """Restart/create a new game (can be called at any time)"""
@@ -1301,13 +1321,14 @@ async def admin_restart_game(current_admin: User = Depends(get_current_admin_use
             }
         )
     
-    # Create new game with zero numbers drawn
+    # Create new game with zero numbers drawn - FORCE CLEAN START
     new_game_name = f"Partida {datetime.now().strftime('%Y%m%d-%H%M')}"
     new_game = Game(
         name=new_game_name,
-        drawn_numbers=[],  # Start with zero numbers drawn
+        drawn_numbers=[],  # ALWAYS start with empty list
         is_active=True,
         is_completed=False,
+        is_paused=False,  # Start unpaused
         total_sales=0.0,
         line_prize_amount=0.0,
         full_card_prize_amount=0.0,
@@ -1315,18 +1336,23 @@ async def admin_restart_game(current_admin: User = Depends(get_current_admin_use
         line_winners_count=0,
         full_card_winners_count=0
     )
-    await db.games.insert_one(new_game.model_dump())
+    
+    # Insert with explicit empty drawn_numbers
+    game_dict = new_game.model_dump()
+    game_dict["drawn_numbers"] = []  # Double ensure it's empty
+    await db.games.insert_one(game_dict)
     
     # Generate cards for new game
     await generate_cards_for_game(new_game.id, TOTAL_CARDS)
     
     return {
-        "message": "New game created successfully",
+        "message": "New game created successfully - CLEAN START",
         "old_game_id": current_game.id,
         "new_game_id": new_game.id,
         "new_game_name": new_game_name,
         "cards_generated": TOTAL_CARDS,
-        "numbers_drawn": 0  # Confirm zero numbers drawn
+        "numbers_drawn": 0,  # Confirm zero numbers drawn
+        "drawn_numbers": []  # Show empty array
     }
 
 @api_router.post("/admin/complete-game")

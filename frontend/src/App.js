@@ -1434,6 +1434,100 @@ const AdminPanel = () => {
             <TabsTrigger value="purchases">Compras Recientes</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="admin-cards">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  🎫 Mis Cartones ({adminCards.length})
+                </CardTitle>
+                <CardDescription>
+                  Cartones que has tomado directamente como administrador
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-4">
+                  <Button
+                    onClick={() => {
+                      setShowCardSelection(!showCardSelection);
+                      if (!showCardSelection) {
+                        fetchAvailableCards();
+                      }
+                    }}
+                    className="bg-purple-600 hover:bg-purple-700"
+                  >
+                    {showCardSelection ? 'Ocultar Selección' : '🎯 Tomar Cartones'}
+                  </Button>
+                </div>
+
+                {showCardSelection && (
+                  <Card className="mb-6 bg-purple-50">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Seleccionar Cartones Disponibles</CardTitle>
+                      <CardDescription>
+                        Haz clic en los cartones que quieras tomar (máximo 20). No requiere pago.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="mb-4 flex justify-between items-center">
+                        <span>Seleccionados: {selectedCards.length}/20</span>
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() => setSelectedCards([])}
+                            variant="outline"
+                            size="sm"
+                          >
+                            Limpiar Selección
+                          </Button>
+                          <Button
+                            onClick={takeSelectedCards}
+                            disabled={selectedCards.length === 0}
+                            className="bg-green-600 hover:bg-green-700"
+                          >
+                            Tomar {selectedCards.length} Cartones
+                          </Button>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-96 overflow-y-auto">
+                        {availableCards.map((card) => (
+                          <BingoCardDisplay
+                            key={card.id}
+                            numbers={card.numbers}
+                            cardNumber={card.card_number}
+                            isSelected={selectedCards.find(c => c.id === card.id)}
+                            onClick={() => toggleCardSelection(card)}
+                          />
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {adminCards.map((card) => (
+                    <BingoCardDisplay
+                      key={card.id}
+                      numbers={card.numbers}
+                      cardNumber={card.card_number}
+                      hasLineWin={card.has_line_win}
+                      hasFullCardWin={card.has_full_card_win}
+                      linePrize={card.line_prize_won}
+                      fullCardPrize={card.full_card_prize_won}
+                      drawnNumbers={dashboardData?.current_game?.drawn_numbers || []}
+                      isLive={true}
+                    />
+                  ))}
+                </div>
+
+                {adminCards.length === 0 && (
+                  <div className="text-center py-8 text-gray-500">
+                    No has tomado cartones aún. Usa el botón "Tomar Cartones" para seleccionar algunos.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="customers">
             <Card>
               <CardHeader>

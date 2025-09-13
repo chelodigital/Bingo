@@ -552,11 +552,12 @@ const HomePage = () => {
                         id="card-count"
                         type="number"
                         min="1"
-                        max="50"
+                        max="200"
                         value={cardCount}
                         onChange={(e) => setCardCount(parseInt(e.target.value) || 1)}
-                        className="w-20"
+                        className="w-24"
                       />
+                      <span className="text-sm text-gray-600">(máx. 200)</span>
                     </div>
                   )}
                 </div>

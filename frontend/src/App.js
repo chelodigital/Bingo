@@ -189,7 +189,6 @@ const LoginForm = () => {
   const [loading, setLoading] = useState(false);
   const { login, register } = useAuth();
   const navigate = useNavigate();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();

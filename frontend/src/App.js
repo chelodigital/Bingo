@@ -1213,14 +1213,13 @@ const AdminPanel = () => {
                   Completar Partida
                 </Button>
 
-                {dashboardData.current_game?.is_completed && (
-                  <Button
-                    onClick={restartGame}
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    🔄 Reiniciar Juego
-                  </Button>
-                )}
+                <Button
+                  onClick={restartGame}
+                  className="bg-blue-600 hover:bg-blue-700"
+                  disabled={drawingNumber}
+                >
+                  🔄 Reiniciar Juego
+                </Button>
               </div>
 
               <div className="border-t pt-4">

@@ -886,6 +886,52 @@ async def admin_draw_number(current_admin: User = Depends(get_current_admin_user
         "winners": new_winners
     }
 
+@api_router.post("/admin/generate-more-cards")
+async def admin_generate_more_cards(count: int, current_admin: User = Depends(get_current_admin_user)):
+    """Generate additional cards for current game"""
+    if count < 1 or count > 1000:
+        raise HTTPException(status_code=400, detail="Count must be between 1 and 1000")
+    
+    current_game = await get_or_create_active_game()
+    
+    # Get current highest card number
+    last_card = await db.bingo_cards.find({"game_id": current_game.id}).sort("card_number", -1).limit(1).to_list(1)
+    start_number = 1
+    if last_card:
+        last_num = int(last_card[0]["card_number"].split("-")[1])
+        start_number = last_num + 1
+    
+    # Generate new cards
+    cards = []
+    existing_cards_set = set()
+    
+    # Get existing cards to avoid duplicates
+    existing_cards = await db.bingo_cards.find({"game_id": current_game.id}).to_list(10000)
+    for card in existing_cards:
+        card_signature = tuple(tuple(row) for row in card["numbers"])
+        existing_cards_set.add(card_signature)
+    
+    for i in range(count):
+        card_number = f"BINGO-{start_number + i:04d}"
+        numbers = generate_unique_bingo_card(existing_cards_set)
+        
+        card = BingoCard(
+            card_number=card_number,
+            numbers=numbers,
+            game_id=current_game.id
+        )
+        cards.append(card.model_dump())
+    
+    if cards:
+        await db.bingo_cards.insert_many(cards)
+    
+    return {
+        "message": f"Generated {count} additional cards successfully",
+        "new_cards_generated": count,
+        "starting_number": start_number,
+        "ending_number": start_number + count - 1
+    }
+
 @api_router.post("/admin/complete-game")
 async def admin_complete_game(current_admin: User = Depends(get_current_admin_user)):
     """Complete current game and distribute prizes"""

@@ -1109,8 +1109,9 @@ async def admin_complete_game(current_admin: User = Depends(get_current_admin_us
     }
 
 async def check_for_winners_with_auto_stop(game_id: str, drawn_numbers: List[int]) -> dict:
-    """Check for winners and auto-stop game if needed"""
+    """Check for winners and auto-pause/stop game as needed"""
     winners = []
+    game_paused = False
     game_stopped = False
     stop_reason = ""
     winner_details = []
@@ -1191,9 +1192,9 @@ async def check_for_winners_with_auto_stop(game_id: str, drawn_numbers: List[int
                     "numbers": card.numbers
                 })
     
-    # Auto-stop logic
+    # Auto-pause/stop logic
     if full_card_winners:
-        # Full card winners stop the game immediately
+        # Full card winners stop the game completely
         game_stopped = True
         stop_reason = "full_card"
         winner_details = full_card_winners
@@ -1205,19 +1206,16 @@ async def check_for_winners_with_auto_stop(game_id: str, drawn_numbers: List[int
         )
         
     elif line_winners and len(line_winners) >= 1:
-        # Stop game when there are line winners (configurable)
-        game_stopped = True
+        # Line winners pause the game but don't complete it
+        game_paused = True
         stop_reason = "line"
         winner_details = line_winners
         
-        # Mark game as completed
-        await db.games.update_one(
-            {"id": game_id},
-            {"$set": {"is_completed": True, "finished_at": datetime.now(timezone.utc)}}
-        )
+        # Don't mark as completed, just notify
     
     return {
         "new_winners": winners,
+        "game_paused": game_paused,
         "game_stopped": game_stopped,
         "stop_reason": stop_reason,
         "winner_details": winner_details,

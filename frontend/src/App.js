@@ -1131,6 +1131,45 @@ const AdminPanel = () => {
     }
   };
 
+  const toggleCardSelection = (card) => {
+    setSelectedCards(prev => {
+      const isSelected = prev.find(c => c.id === card.id);
+      if (isSelected) {
+        return prev.filter(c => c.id !== card.id);
+      } else if (prev.length < 20) {  // Admin can take up to 20 cards
+        return [...prev, card];
+      }
+      return prev;
+    });
+  };
+
+  const takeSelectedCards = async () => {
+    if (selectedCards.length === 0) {
+      alert('Selecciona al menos un cartón');
+      return;
+    }
+
+    if (!confirm(`¿Tomar ${selectedCards.length} cartones directamente sin pago?`)) {
+      return;
+    }
+
+    try {
+      const cardIds = selectedCards.map(card => card.id);
+      const response = await axios.post(`${API}/admin/take-cards`, cardIds);
+      
+      alert(`¡Cartones tomados exitosamente!\n${response.data.message}\nCartones: ${response.data.card_numbers.join(', ')}`);
+      
+      setSelectedCards([]);
+      setShowCardSelection(false);
+      fetchDashboardData();
+      fetchAdminCards();
+      fetchAvailableCards();
+    } catch (error) {
+      console.error('Error taking cards:', error);
+      alert('Error al tomar cartones: ' + (error.response?.data?.detail || 'Error desconocido'));
+    }
+  };
+
   const completeGame = async () => {
     if (!confirm('¿Estás seguro de que quieres completar la partida? Esta acción no se puede deshacer.')) {
       return;

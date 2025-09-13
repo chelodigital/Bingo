@@ -986,23 +986,54 @@ const AdminPanel = () => {
               </div>
             )}
             
-            <div className="flex flex-wrap gap-4">
-              <Button
-                onClick={drawNumber}
-                disabled={drawingNumber || dashboardData.current_game?.is_completed}
-                className="bg-orange-600 hover:bg-orange-700"
-              >
-                <Shuffle className="h-4 w-4 mr-2" />
-                {drawingNumber ? 'Sorteando...' : 'Sortear Número'}
-              </Button>
-              
-              <Button
-                onClick={completeGame}
-                disabled={dashboardData.current_game?.is_completed || (dashboardData.current_game?.drawn_numbers?.length || 0) === 0}
-                className="bg-red-600 hover:bg-red-700"
-              >
-                Completar Partida
-              </Button>
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-4">
+                <Button
+                  onClick={drawNumber}
+                  disabled={drawingNumber || dashboardData.current_game?.is_completed}
+                  className="bg-orange-600 hover:bg-orange-700"
+                >
+                  <Shuffle className="h-4 w-4 mr-2" />
+                  {drawingNumber ? 'Sorteando...' : 'Sortear Aleatorio'}
+                </Button>
+                
+                <Button
+                  onClick={completeGame}
+                  disabled={dashboardData.current_game?.is_completed || (dashboardData.current_game?.drawn_numbers?.length || 0) === 0}
+                  className="bg-red-600 hover:bg-red-700"
+                >
+                  Completar Partida
+                </Button>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="font-semibold mb-2">📝 Ingresar Número Manualmente:</h4>
+                <div className="flex gap-2 items-center">
+                  <Input
+                    type="number"
+                    min="1"
+                    max="90"
+                    value={manualNumber}
+                    onChange={(e) => setManualNumber(e.target.value)}
+                    placeholder="Número (1-90)"
+                    className="w-32"
+                    disabled={drawingNumber || dashboardData.current_game?.is_completed}
+                  />
+                  <Button
+                    onClick={drawManualNumber}
+                    disabled={drawingNumber || !manualNumber || dashboardData.current_game?.is_completed}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    ✏️ Ingresar
+                  </Button>
+                  <span className="text-sm text-gray-600">
+                    {dashboardData.current_game?.is_completed ? 
+                      "Juego completado" : 
+                      "El juego se detendrá automáticamente con ganadores"
+                    }
+                  </span>
+                </div>
+              </div>
             </div>
             
             <div className="mt-4 pt-4 border-t">

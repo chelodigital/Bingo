@@ -16,6 +16,7 @@ import { Users, CreditCard, Trophy, Play, Shuffle, LogOut, User, Shield, DollarS
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+const BINGO_PRICE = 5.0; // Price per bingo card in EUR
 
 // Auth Context
 const AuthContext = createContext();

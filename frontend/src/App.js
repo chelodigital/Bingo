@@ -1819,6 +1819,22 @@ function App() {
               path="/"
               element={
                 <ProtectedRoute>
+                  <ClientGameView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/game"
+              element={
+                <ProtectedRoute>
+                  <ClientGameView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/buy-cards"
+              element={
+                <ProtectedRoute>
                   <HomePage />
                 </ProtectedRoute>
               }

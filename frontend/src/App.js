@@ -1135,33 +1135,234 @@ const AdminPanel = () => {
           </Card>
         </div>
 
-        {/* Recent Purchases */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Compras Recientes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {dashboardData.recent_purchases.map((purchase) => (
-                <div key={purchase.id} className="flex justify-between items-center p-4 border rounded-lg">
-                  <div>
-                    <p className="font-semibold">{purchase.customer_name}</p>
-                    <p className="text-sm text-gray-600">{purchase.customer_email}</p>
-                    <p className="text-sm text-gray-600">
-                      {purchase.card_ids.length} cartones - €{purchase.total_amount.toFixed(2)}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {new Date(purchase.created_at).toLocaleString('es-ES')}
-                    </p>
-                  </div>
-                  <Badge variant="default" className="bg-green-100 text-green-800">
-                    PAGADO
-                  </Badge>
+        <Tabs defaultValue="customers" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="customers">Clientes y Cartones</TabsTrigger>
+            <TabsTrigger value="winners">Ganadores</TabsTrigger>
+            <TabsTrigger value="money">Distribución Dinero</TabsTrigger>
+            <TabsTrigger value="purchases">Compras Recientes</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="customers">
+            <Card>
+              <CardHeader>
+                <CardTitle>Clientes con Cartones Comprados</CardTitle>
+                <CardDescription>
+                  Lista de todos los clientes y sus cartones en la partida actual
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {dashboardData.customers_with_cards.map((customer, index) => (
+                    <div key={index} className="border rounded-lg p-4">
+                      <div className="flex justify-between items-start mb-4">
+                        <div>
+                          <h3 className="font-semibold text-lg">{customer.name}</h3>
+                          <p className="text-gray-600">{customer.email}</p>
+                          <p className="text-sm text-green-600 font-medium">
+                            Total pagado: €{customer.total_paid.toFixed(2)}
+                          </p>
+                        </div>
+                        <Badge className="bg-blue-100 text-blue-800">
+                          {customer.cards.length} cartones
+                        </Badge>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {customer.cards.map((card) => (
+                          <div key={card.card_id} className="border border-gray-200 rounded p-2">
+                            <div className="text-center mb-2">
+                              <Badge variant="outline" className="text-xs">
+                                {card.card_number}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-9 gap-1 text-xs">
+                              {card.numbers.map((row, rowIndex) => 
+                                row.map((number, colIndex) => (
+                                  <div
+                                    key={`${rowIndex}-${colIndex}`}
+                                    className={`h-4 w-4 flex items-center justify-center text-xs border border-gray-300 rounded ${
+                                      number === 0 ? 'bg-gray-100' : 
+                                      (dashboardData.current_game?.drawn_numbers?.includes(number) ? 
+                                        'bg-yellow-300 font-bold' : 'bg-emerald-50 text-emerald-800')
+                                    }`}
+                                  >
+                                    {number === 0 ? '' : number}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {dashboardData.customers_with_cards.length === 0 && (
+                    <div className="text-center py-8 text-gray-500">
+                      No hay clientes con cartones comprados aún
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="winners">
+            <Card>
+              <CardHeader>
+                <CardTitle>🏆 Ganadores del Juego</CardTitle>
+                <CardDescription>
+                  Lista de todos los ganadores con información detallada
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {dashboardData.winners.map((winner, index) => (
+                    <div key={index} className={`p-4 border rounded-lg ${
+                      winner.prize_type === 'full_card' ? 'bg-purple-50 border-purple-200' : 'bg-yellow-50 border-yellow-200'
+                    }`}>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h3 className="font-semibold text-lg">{winner.customer_name}</h3>
+                          <p className="text-gray-600">{winner.customer_email}</p>
+                          <p className="text-sm font-medium">Cartón: {winner.card_number}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge className={`${
+                            winner.prize_type === 'full_card' ? 'bg-purple-600' : 'bg-yellow-600'
+                          } text-white`}>
+                            {winner.prize_type === 'full_card' ? '🎉 CARTÓN COMPLETO' : '🏆 LÍNEA'}
+                          </Badge>
+                          <p className="text-lg font-bold text-green-600 mt-1">
+                            €{winner.prize_amount.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-2 text-xs text-gray-600">
+                        Números ganadores: {winner.winning_numbers.length} números sorteados
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {dashboardData.winners.length === 0 && (
+                    <div className="text-center py-8 text-gray-500">
+                      No hay ganadores aún en esta partida
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="money">
+            <Card>
+              <CardHeader>
+                <CardTitle>💰 Distribución del Dinero</CardTitle>
+                <CardDescription>
+                  Desglose detallado de cómo se distribuye el dinero recaudado
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <h3 className="font-semibold text-lg">💵 Dinero Recaudado</h3>
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <span>Total recaudado:</span>
+                          <span className="font-bold">€{dashboardData.money_distribution.total_collected.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Cartones vendidos:</span>
+                          <span>{dashboardData.stats.cards_sold}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Precio por cartón:</span>
+                          <span>€5.00</span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <h3 className="font-semibold text-lg">🏆 Distribución de Premios</h3>
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <span>Premio Línea (40%):</span>
+                          <span className="font-bold text-yellow-600">€{dashboardData.money_distribution.line_prize_pool.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Premio Principal (60%):</span>
+                          <span className="font-bold text-purple-600">€{dashboardData.money_distribution.full_card_prize_pool.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between border-t pt-2">
+                          <span className="font-semibold">Tu Ganancia (20%):</span>
+                          <span className="font-bold text-green-600">€{dashboardData.money_distribution.admin_profit.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="border-t pt-4">
+                    <h3 className="font-semibold text-lg mb-4">📊 Gráfico de Distribución</h3>
+                    <div className="space-y-2">
+                      <div className="flex items-center">
+                        <div className="w-4 h-4 bg-yellow-500 mr-2"></div>
+                        <span className="text-sm">40% Premio Línea (€{dashboardData.money_distribution.line_prize_pool.toFixed(2)})</span>
+                      </div>
+                      <div className="flex items-center">
+                        <div className="w-4 h-4 bg-purple-500 mr-2"></div>
+                        <span className="text-sm">60% Premio Principal (€{dashboardData.money_distribution.full_card_prize_pool.toFixed(2)})</span>
+                      </div>
+                      <div className="flex items-center">
+                        <div className="w-4 h-4 bg-green-500 mr-2"></div>
+                        <span className="text-sm">20% Tu Ganancia (€{dashboardData.money_distribution.admin_profit.toFixed(2)})</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="purchases">
+            <Card>
+              <CardHeader>
+                <CardTitle>🛒 Compras Recientes</CardTitle>
+                <CardDescription>
+                  Últimas transacciones realizadas
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {dashboardData.recent_purchases.map((purchase) => (
+                    <div key={purchase.id} className="flex justify-between items-center p-4 border rounded-lg">
+                      <div>
+                        <p className="font-semibold">{purchase.customer_name}</p>
+                        <p className="text-sm text-gray-600">{purchase.customer_email}</p>
+                        <p className="text-sm text-gray-600">
+                          {purchase.card_ids.length} cartones - €{purchase.total_amount.toFixed(2)}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {new Date(purchase.created_at).toLocaleString('es-ES')}
+                        </p>
+                      </div>
+                      <Badge variant="default" className="bg-green-100 text-green-800">
+                        PAGADO
+                      </Badge>
+                    </div>
+                  ))}
+                  
+                  {dashboardData.recent_purchases.length === 0 && (
+                    <div className="text-center py-8 text-gray-500">
+                      No hay compras recientes
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

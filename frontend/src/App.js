@@ -1055,23 +1055,43 @@ const AdminPanel = () => {
     }
   };
 
+  const pauseGame = async () => {
+    try {
+      const response = await axios.post(`${API}/admin/pause-game`);
+      setIsPaused(response.data.is_paused);
+      alert(response.data.message);
+      fetchDashboardData();
+    } catch (error) {
+      console.error('Error pausing game:', error);
+      alert('Error al pausar/reanudar juego: ' + (error.response?.data?.detail || 'Error desconocido'));
+    }
+  };
+
   const restartGame = async () => {
-    const currentNumbers = dashboardData.current_game?.drawn_numbers?.length || 0;
+    const currentNumbers = dashboardData?.current_game?.drawn_numbers?.length || 0;
     const confirmMessage = currentNumbers > 0 
-      ? `¿Estás seguro de que quieres reiniciar el juego?\n\nSe perderán los ${currentNumbers} números ya sorteados y se creará una partida completamente nueva con 0 números sorteados.`
-      : '¿Estás seguro de que quieres reiniciar el juego? Se creará una nueva partida con 0 números sorteados.';
+      ? `🚨 REINICIAR JUEGO 🚨\n\n⚠️ Se perderán los ${currentNumbers} números ya sorteados\n⚠️ Se creará una partida completamente nueva\n⚠️ Todos los números volverán a 0\n\n¿Continuar?`
+      : '🔄 REINICIAR JUEGO\n\nSe creará una nueva partida limpia con 0 números sorteados.\n\n¿Continuar?';
       
     if (!confirm(confirmMessage)) {
       return;
     }
 
     try {
+      setLoading(true);
       const response = await axios.post(`${API}/admin/restart-game`);
-      alert(`¡Nuevo juego creado exitosamente!\n\nPartida: ${response.data.new_game_name}\nCartones generados: ${response.data.cards_generated}\nNúmeros sorteados: ${response.data.numbers_drawn}\n\n¡El juego está listo para comenzar!`);
-      fetchDashboardData(); // Refresh data
+      
+      // Force reload to ensure clean state
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
+      
+      alert(`✅ ¡JUEGO REINICIADO EXITOSAMENTE!\n\n🎮 Partida: ${response.data.new_game_name}\n🎫 Cartones: ${response.data.cards_generated}\n🎯 Números: ${response.data.numbers_drawn}/90\n\n¡Listo para comenzar!`);
+      
     } catch (error) {
       console.error('Error restarting game:', error);
-      alert('Error al reiniciar juego: ' + (error.response?.data?.detail || 'Error desconocido'));
+      alert('❌ Error al reiniciar juego: ' + (error.response?.data?.detail || 'Error desconocido'));
+      setLoading(false);
     }
   };
 

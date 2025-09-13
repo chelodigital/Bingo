@@ -1108,12 +1108,18 @@ async def admin_complete_game(current_admin: User = Depends(get_current_admin_us
         "full_card_prize_per_winner": full_card_prize_pool / len(full_card_winners) if full_card_winners else 0
     }
 
-async def check_for_winners(game_id: str, drawn_numbers: List[int]) -> List[Winner]:
-    """Check for winners after drawing a number"""
+async def check_for_winners_with_auto_stop(game_id: str, drawn_numbers: List[int]) -> dict:
+    """Check for winners and auto-stop game if needed"""
     winners = []
+    game_stopped = False
+    stop_reason = ""
+    winner_details = []
     
     # Get all sold cards for this game
     sold_cards = await db.bingo_cards.find({"game_id": game_id, "is_sold": True}).to_list(1000)
+    
+    line_winners = []
+    full_card_winners = []
     
     for card_data in sold_cards:
         card = BingoCard(**card_data)
@@ -1145,6 +1151,14 @@ async def check_for_winners(game_id: str, drawn_numbers: List[int]) -> List[Winn
                 )
                 await db.winners.insert_one(winner.model_dump())
                 winners.append(winner)
+                line_winners.append({
+                    "customer_name": purchase["customer_name"],
+                    "customer_email": purchase["customer_email"],
+                    "card_number": card.card_number,
+                    "card_id": card.id,
+                    "prize_type": "line",
+                    "numbers": card.numbers
+                })
         
         # Check for full card wins
         if check_full_card_win(card.numbers, drawn_numbers):
@@ -1168,8 +1182,53 @@ async def check_for_winners(game_id: str, drawn_numbers: List[int]) -> List[Winn
                 )
                 await db.winners.insert_one(winner.model_dump())
                 winners.append(winner)
+                full_card_winners.append({
+                    "customer_name": purchase["customer_name"],
+                    "customer_email": purchase["customer_email"],
+                    "card_number": card.card_number,
+                    "card_id": card.id,
+                    "prize_type": "full_card",
+                    "numbers": card.numbers
+                })
     
-    return winners
+    # Auto-stop logic
+    if full_card_winners:
+        # Full card winners stop the game immediately
+        game_stopped = True
+        stop_reason = "full_card"
+        winner_details = full_card_winners
+        
+        # Mark game as completed
+        await db.games.update_one(
+            {"id": game_id},
+            {"$set": {"is_completed": True, "finished_at": datetime.now(timezone.utc)}}
+        )
+        
+    elif line_winners and len(line_winners) >= 1:
+        # Stop game when there are line winners (configurable)
+        game_stopped = True
+        stop_reason = "line"
+        winner_details = line_winners
+        
+        # Mark game as completed
+        await db.games.update_one(
+            {"id": game_id},
+            {"$set": {"is_completed": True, "finished_at": datetime.now(timezone.utc)}}
+        )
+    
+    return {
+        "new_winners": winners,
+        "game_stopped": game_stopped,
+        "stop_reason": stop_reason,
+        "winner_details": winner_details,
+        "line_winners_count": len(line_winners),
+        "full_card_winners_count": len(full_card_winners)
+    }
+
+async def check_for_winners(game_id: str, drawn_numbers: List[int]) -> List[Winner]:
+    """Check for winners after drawing a number (legacy function)"""
+    result = await check_for_winners_with_auto_stop(game_id, drawn_numbers)
+    return result["new_winners"]
 
 # Include the router in the main app
 app.include_router(api_router)

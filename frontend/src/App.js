@@ -1025,13 +1025,18 @@ const AdminPanel = () => {
   };
 
   const restartGame = async () => {
-    if (!confirm('¿Estás seguro de que quieres reiniciar el juego? Se completará la partida actual y se creará una nueva.')) {
+    const currentNumbers = dashboardData.current_game?.drawn_numbers?.length || 0;
+    const confirmMessage = currentNumbers > 0 
+      ? `¿Estás seguro de que quieres reiniciar el juego?\n\nSe perderán los ${currentNumbers} números ya sorteados y se creará una partida completamente nueva con 0 números sorteados.`
+      : '¿Estás seguro de que quieres reiniciar el juego? Se creará una nueva partida con 0 números sorteados.';
+      
+    if (!confirm(confirmMessage)) {
       return;
     }
 
     try {
       const response = await axios.post(`${API}/admin/restart-game`);
-      alert(`¡Nuevo juego creado!\nPartida: ${response.data.new_game_name}\nCartones generados: ${response.data.cards_generated}`);
+      alert(`¡Nuevo juego creado exitosamente!\n\nPartida: ${response.data.new_game_name}\nCartones generados: ${response.data.cards_generated}\nNúmeros sorteados: ${response.data.numbers_drawn}\n\n¡El juego está listo para comenzar!`);
       fetchDashboardData(); // Refresh data
     } catch (error) {
       console.error('Error restarting game:', error);

@@ -975,6 +975,10 @@ const AdminPanel = () => {
   const [drawingNumber, setDrawingNumber] = useState(false);
   const [manualNumber, setManualNumber] = useState("");
   const [gameNotification, setGameNotification] = useState(null);
+  const [availableCards, setAvailableCards] = useState([]);
+  const [selectedCards, setSelectedCards] = useState([]);
+  const [adminCards, setAdminCards] = useState([]);
+  const [showCardSelection, setShowCardSelection] = useState(false);
   const { user } = useAuth();
 
   useEffect(() => {

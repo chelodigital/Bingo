@@ -930,7 +930,7 @@ async def get_admin_dashboard(current_admin: User = Depends(get_current_admin_us
 
 @api_router.post("/admin/draw-number")
 async def admin_draw_number(current_admin: User = Depends(get_current_admin_user)):
-    """Draw the next number for current game"""
+    """Draw the next number for current game (random)"""
     current_game = await get_or_create_active_game()
     
     if current_game.is_completed:
@@ -953,14 +953,56 @@ async def admin_draw_number(current_admin: User = Depends(get_current_admin_user
         {"$set": {"drawn_numbers": drawn_numbers}}
     )
     
-    # Check for winners
-    new_winners = await check_for_winners(current_game.id, drawn_numbers)
+    # Check for winners and auto-stop if needed
+    winners_result = await check_for_winners_with_auto_stop(current_game.id, drawn_numbers)
     
     return {
         "drawn_number": new_number,
         "total_drawn": len(drawn_numbers),
-        "new_winners": len(new_winners),
-        "winners": new_winners
+        "new_winners": len(winners_result["new_winners"]),
+        "winners": winners_result["new_winners"],
+        "game_stopped": winners_result["game_stopped"],
+        "stop_reason": winners_result["stop_reason"],
+        "winner_details": winners_result["winner_details"]
+    }
+
+@api_router.post("/admin/manual-draw")
+async def admin_manual_draw(request: ManualDrawRequest, current_admin: User = Depends(get_current_admin_user)):
+    """Manually input a specific number for the game"""
+    current_game = await get_or_create_active_game()
+    
+    if current_game.is_completed:
+        raise HTTPException(status_code=400, detail="Game is already completed")
+    
+    # Validate number
+    if request.number < 1 or request.number > 90:
+        raise HTTPException(status_code=400, detail="Number must be between 1 and 90")
+    
+    # Check if number already drawn
+    if request.number in current_game.drawn_numbers:
+        raise HTTPException(status_code=400, detail=f"Number {request.number} has already been drawn")
+    
+    # Add number to drawn numbers
+    drawn_numbers = current_game.drawn_numbers
+    drawn_numbers.append(request.number)
+    
+    # Update game
+    await db.games.update_one(
+        {"id": current_game.id},
+        {"$set": {"drawn_numbers": drawn_numbers}}
+    )
+    
+    # Check for winners and auto-stop if needed
+    winners_result = await check_for_winners_with_auto_stop(current_game.id, drawn_numbers)
+    
+    return {
+        "drawn_number": request.number,
+        "total_drawn": len(drawn_numbers),
+        "new_winners": len(winners_result["new_winners"]),
+        "winners": winners_result["new_winners"],
+        "game_stopped": winners_result["game_stopped"],
+        "stop_reason": winners_result["stop_reason"],
+        "winner_details": winners_result["winner_details"]
     }
 
 @api_router.post("/admin/generate-more-cards")

@@ -1271,114 +1271,139 @@ const AdminPanel = () => {
           </CardContent>
         </Card>
 
-        {/* Game Control */}
-        <Card className="mb-8">
+        {/* CONTROLES DE BINGO EN VIVO */}
+        <Card className="mb-8 bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-200">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Play className="h-5 w-5" />
-              Control de Partida: {dashboardData.current_game?.name}
+            <CardTitle className="flex items-center gap-2 text-red-800">
+              🎮 CONTROLES DE BINGO EN VIVO
             </CardTitle>
+            <CardDescription className="text-red-600">
+              Partida: {dashboardData.current_game?.name} | 
+              Estado: {dashboardData.current_game?.is_completed ? 
+                '🔴 COMPLETADA' : 
+                dashboardData.current_game?.is_paused ? 
+                  '⏸️ PAUSADA' : 
+                  '🟢 EN VIVO'
+              } | 
+              Números: {dashboardData.current_game?.drawn_numbers?.length || 0}/90
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-4 mb-4">
-              <div className="text-sm">
-                <strong>Estado:</strong> {dashboardData.current_game?.is_completed ? 'Completada' : 'Activa'}
-              </div>
-              <div className="text-sm">
-                <strong>Números sorteados:</strong> {dashboardData.current_game?.drawn_numbers?.length || 0}/90
-              </div>
-            </div>
             
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-4">
-                <Button
-                  onClick={drawNumber}
-                  disabled={drawingNumber || dashboardData.current_game?.is_completed}
-                  className="bg-orange-600 hover:bg-orange-700"
-                >
-                  <Shuffle className="h-4 w-4 mr-2" />
-                  {drawingNumber ? 'Sorteando...' : 'Sortear Aleatorio'}
-                </Button>
-                
-                <Button
-                  onClick={completeGame}
-                  disabled={dashboardData.current_game?.is_completed || (dashboardData.current_game?.drawn_numbers?.length || 0) === 0}
-                  className="bg-red-600 hover:bg-red-700"
-                >
-                  Completar Partida
-                </Button>
+            {/* CONTROLES PRINCIPALES */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              <Button
+                onClick={pauseGame}
+                disabled={dashboardData.current_game?.is_completed}
+                className={`${dashboardData.current_game?.is_paused ? 
+                  'bg-green-600 hover:bg-green-700' : 
+                  'bg-yellow-600 hover:bg-yellow-700'
+                } text-white font-bold py-3`}
+              >
+                {dashboardData.current_game?.is_paused ? 
+                  '▶️ REANUDAR' : 
+                  '⏸️ PAUSAR'
+                }
+              </Button>
 
-                <Button
-                  onClick={restartGame}
-                  className="bg-blue-600 hover:bg-blue-700"
-                  disabled={drawingNumber}
-                >
-                  🔄 Reiniciar Juego
-                </Button>
-              </div>
+              <Button
+                onClick={restartGame}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3"
+                disabled={loading}
+              >
+                🔄 REINICIAR
+              </Button>
 
-              <div className="border-t pt-4">
-                <h4 className="font-semibold mb-2">📝 Ingresar Bolita Manualmente:</h4>
-                <div className="flex gap-2 items-center">
-                  <Input
-                    type="number"
-                    min="1"
-                    max="90"
-                    value={manualNumber}
-                    onChange={(e) => setManualNumber(e.target.value)}
-                    placeholder="Número (1-90)"
-                    className="w-32"
-                    disabled={drawingNumber || dashboardData.current_game?.is_completed}
-                  />
+              <Button
+                onClick={completeGame}
+                disabled={dashboardData.current_game?.is_completed || (dashboardData.current_game?.drawn_numbers?.length || 0) === 0}
+                className="bg-red-600 hover:bg-red-700 text-white font-bold py-3"
+              >
+                🏁 FINALIZAR
+              </Button>
+
+              <Button
+                onClick={drawNumber}
+                disabled={drawingNumber || dashboardData.current_game?.is_completed || dashboardData.current_game?.is_paused}
+                className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-3"
+              >
+                <Shuffle className="h-4 w-4 mr-2" />
+                {drawingNumber ? '🎲 SORTEANDO...' : '🎲 SORTEAR'}
+              </Button>
+            </div>
+
+            {/* INGRESO MANUAL DE NÚMEROS */}
+            <Card className="bg-white border-2 border-green-200">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg text-green-800">📝 INGRESAR NÚMERO MANUALMENTE</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex gap-3 items-center">
+                  <div className="flex items-center gap-2">
+                    <Label className="font-semibold">Número:</Label>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="90"
+                      value={manualNumber}
+                      onChange={(e) => setManualNumber(e.target.value)}
+                      placeholder="1-90"
+                      className="w-20 text-center font-bold"
+                      disabled={drawingNumber || dashboardData.current_game?.is_completed || dashboardData.current_game?.is_paused}
+                    />
+                  </div>
+                  
                   <Button
                     onClick={drawManualNumber}
-                    disabled={drawingNumber || !manualNumber || dashboardData.current_game?.is_completed}
-                    className="bg-green-600 hover:bg-green-700"
+                    disabled={drawingNumber || !manualNumber || dashboardData.current_game?.is_completed || dashboardData.current_game?.is_paused}
+                    className="bg-green-600 hover:bg-green-700 text-white font-bold px-6"
                   >
-                    ✏️ Ingresar Bolita
+                    ✅ INGRESAR BOLITA
                   </Button>
-                  <span className="text-sm text-gray-600">
+                  
+                  <div className="text-sm text-gray-600">
                     {dashboardData.current_game?.is_completed ? 
-                      "Juego completado" : 
-                      "Línea: pausa, Cartón completo: finaliza"
+                      "🔴 Juego completado" : 
+                      dashboardData.current_game?.is_paused ?
+                        "⏸️ Juego pausado" :
+                        "🎯 Listo para sortear"
                     }
-                  </span>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
             
-            <div className="mt-4 pt-4 border-t">
-              <h4 className="font-semibold mb-2">Generar Cartones Adicionales:</h4>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => generateMoreCards(100)}
-                  variant="outline"
-                  size="sm"
-                  className="bg-blue-50 hover:bg-blue-100"
-                >
-                  +100 Cartones
-                </Button>
-                <Button
-                  onClick={() => generateMoreCards(500)}
-                  variant="outline"
-                  size="sm"
-                  className="bg-green-50 hover:bg-green-100"
-                >
-                  +500 Cartones
-                </Button>
-                <Button
-                  onClick={() => generateMoreCards(1000)}
-                  variant="outline"
-                  size="sm"
-                  className="bg-purple-50 hover:bg-purple-100"
-                >
-                  +1000 Cartones
-                </Button>
-              </div>
-              <p className="text-xs text-gray-600 mt-2">
-                Genera cartones adicionales con combinaciones únicas
-              </p>
-            </div>
+            {/* GENERACIÓN DE CARTONES */}
+            <Card className="mt-4 bg-white border-2 border-purple-200">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg text-purple-800">🎫 GENERAR CARTONES ADICIONALES</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    onClick={() => generateMoreCards(100)}
+                    variant="outline"
+                    className="bg-blue-50 hover:bg-blue-100 border-blue-300 text-blue-700 font-semibold"
+                  >
+                    +100 Cartones
+                  </Button>
+                  <Button
+                    onClick={() => generateMoreCards(500)}
+                    variant="outline"
+                    className="bg-green-50 hover:bg-green-100 border-green-300 text-green-700 font-semibold"
+                  >
+                    +500 Cartones
+                  </Button>
+                  <Button
+                    onClick={() => generateMoreCards(1000)}
+                    variant="outline"
+                    className="bg-purple-50 hover:bg-purple-100 border-purple-300 text-purple-700 font-semibold"
+                  >
+                    +1000 Cartones
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </CardContent>
         </Card>
 

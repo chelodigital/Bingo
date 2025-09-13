@@ -834,6 +834,21 @@ const AdminPanel = () => {
     }
   };
 
+  const generateMoreCards = async (count) => {
+    if (!confirm(`¿Generar ${count} cartones adicionales?`)) {
+      return;
+    }
+
+    try {
+      const response = await axios.post(`${API}/admin/generate-more-cards?count=${count}`);
+      alert(`¡${count} cartones generados exitosamente!\nNuevos cartones: ${response.data.starting_number} - ${response.data.ending_number}`);
+      fetchDashboardData(); // Refresh data
+    } catch (error) {
+      console.error('Error generating cards:', error);
+      alert('Error al generar cartones: ' + (error.response?.data?.detail || 'Error desconocido'));
+    }
+  };
+
   const completeGame = async () => {
     if (!confirm('¿Estás seguro de que quieres completar la partida? Esta acción no se puede deshacer.')) {
       return;

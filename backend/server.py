@@ -209,58 +209,85 @@ class AdminCreateRequest(BaseModel):
     admin_secret_key: str = "ADMIN_CREATE_SECRET_2024"
 
 # Utility functions
-def generate_bingo_card() -> List[List[int]]:
-    """Generate a valid Spanish bingo card (3x9 with numbers 1-90)"""
-    card = [[0 for _ in range(9)] for _ in range(3)]
+def generate_unique_bingo_card(existing_cards_set: set = None) -> List[List[int]]:
+    """Generate a unique Spanish bingo card (3x9 with numbers 1-90)"""
+    max_attempts = 1000
+    attempts = 0
     
-    # Column ranges for Spanish bingo
-    column_ranges = [
-        (1, 9),   # Column 0: 1-9
-        (10, 19), # Column 1: 10-19
-        (20, 29), # Column 2: 20-29
-        (30, 39), # Column 3: 30-39
-        (40, 49), # Column 4: 40-49
-        (50, 59), # Column 5: 50-59
-        (60, 69), # Column 6: 60-69
-        (70, 79), # Column 7: 70-79
-        (80, 90)  # Column 8: 80-90
-    ]
-    
-    # Generate numbers for each column
-    for col in range(9):
-        start, end = column_ranges[col]
-        available_numbers = list(range(start, end + 1))
-        random.shuffle(available_numbers)
+    while attempts < max_attempts:
+        card = [[0 for _ in range(9)] for _ in range(3)]
         
-        # Assign numbers to rows (some cells will remain empty)
-        num_numbers_in_col = random.randint(1, 3)  # 1-3 numbers per column
-        selected_positions = random.sample(range(3), num_numbers_in_col)
+        # Column ranges for Spanish bingo
+        column_ranges = [
+            (1, 9),   # Column 0: 1-9
+            (10, 19), # Column 1: 10-19
+            (20, 29), # Column 2: 20-29
+            (30, 39), # Column 3: 30-39
+            (40, 49), # Column 4: 40-49
+            (50, 59), # Column 5: 50-59
+            (60, 69), # Column 6: 60-69
+            (70, 79), # Column 7: 70-79
+            (80, 90)  # Column 8: 80-90
+        ]
         
-        for i, pos in enumerate(selected_positions):
-            card[pos][col] = available_numbers[i]
-    
-    # Ensure each row has exactly 5 numbers
-    for row in range(3):
-        non_zero_count = sum(1 for x in card[row] if x != 0)
-        if non_zero_count < 5:
-            # Add more numbers
-            empty_cols = [i for i, x in enumerate(card[row]) if x == 0]
-            needed = 5 - non_zero_count
-            cols_to_fill = random.sample(empty_cols, min(needed, len(empty_cols)))
+        # Generate numbers for each column systematically
+        for col in range(9):
+            start, end = column_ranges[col]
+            available_numbers = list(range(start, end + 1))
+            random.shuffle(available_numbers)
             
-            for col in cols_to_fill:
-                start, end = column_ranges[col]
-                available = [x for x in range(start, end + 1) if x not in [card[i][col] for i in range(3)]]
-                if available:
-                    card[row][col] = random.choice(available)
-        elif non_zero_count > 5:
-            # Remove excess numbers
-            non_zero_cols = [i for i, x in enumerate(card[row]) if x != 0]
-            excess = non_zero_count - 5
-            cols_to_empty = random.sample(non_zero_cols, excess)
-            for col in cols_to_empty:
-                card[row][col] = 0
+            # Each column should have 1-3 numbers, distributed more evenly
+            if col < 3:
+                num_numbers_in_col = random.choice([1, 2, 2])  # Slightly favor 2 numbers
+            elif col < 6:
+                num_numbers_in_col = random.choice([1, 2, 2, 3])  # More variation in middle
+            else:
+                num_numbers_in_col = random.choice([1, 2])  # Keep last columns lighter
+                
+            selected_positions = random.sample(range(3), num_numbers_in_col)
+            
+            for i, pos in enumerate(selected_positions):
+                card[pos][col] = available_numbers[i]
+        
+        # Ensure each row has exactly 5 numbers
+        for row in range(3):
+            non_zero_count = sum(1 for x in card[row] if x != 0)
+            
+            # Add numbers if less than 5
+            if non_zero_count < 5:
+                empty_cols = [i for i, x in enumerate(card[row]) if x == 0]
+                needed = 5 - non_zero_count
+                cols_to_fill = random.sample(empty_cols, min(needed, len(empty_cols)))
+                
+                for col in cols_to_fill:
+                    start, end = column_ranges[col]
+                    # Get numbers not already used in this column
+                    used_in_col = [card[i][col] for i in range(3) if card[i][col] != 0]
+                    available = [x for x in range(start, end + 1) if x not in used_in_col]
+                    if available:
+                        card[row][col] = random.choice(available)
+            
+            # Remove numbers if more than 5
+            elif non_zero_count > 5:
+                non_zero_cols = [i for i, x in enumerate(card[row]) if x != 0]
+                excess = non_zero_count - 5
+                cols_to_empty = random.sample(non_zero_cols, excess)
+                for col in cols_to_empty:
+                    card[row][col] = 0
+        
+        # Create a unique signature for this card
+        card_signature = tuple(tuple(row) for row in card)
+        
+        # Check if this combination already exists
+        if existing_cards_set is None or card_signature not in existing_cards_set:
+            if existing_cards_set is not None:
+                existing_cards_set.add(card_signature)
+            return card
+        
+        attempts += 1
     
+    # If we couldn't generate a unique card after max attempts, return a random one
+    # This is extremely unlikely with proper number distribution
     return card
 
 async def get_next_card_number(game_id: str) -> str:

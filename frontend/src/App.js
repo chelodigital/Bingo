@@ -410,6 +410,158 @@ const GameStats = () => {
   );
 };
 
+const ClientGameView = () => {
+  const [gameStatus, setGameStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+
+  useEffect(() => {
+    fetchGameStatus();
+    const interval = setInterval(fetchGameStatus, 3000); // Update every 3 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchGameStatus = async () => {
+    try {
+      const response = await axios.get(`${API}/game/live-status`);
+      setGameStatus(response.data);
+    } catch (error) {
+      console.error('Error fetching game status:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p>Cargando estado del juego...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!gameStatus) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center">
+        <p>Error al cargar el juego</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-100">
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-emerald-800 mb-4">
+            🎱 {gameStatus.game.name}
+          </h1>
+          <p className="text-emerald-600 text-lg">
+            ¡Bienvenido {user?.name}! Sigue el juego en vivo
+          </p>
+        </div>
+
+        {/* Números Sorteados */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              🎯 Números Sorteados ({gameStatus.total_numbers_drawn}/90)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-10 gap-2 mb-4">
+              {Array.from({length: 90}, (_, i) => i + 1).map(num => (
+                <div
+                  key={num}
+                  className={`h-10 w-10 flex items-center justify-center rounded-full font-bold text-sm ${
+                    gameStatus.drawn_numbers.includes(num)
+                      ? 'bg-yellow-400 text-yellow-900 shadow-lg transform scale-110'
+                      : 'bg-gray-200 text-gray-500'
+                  }`}
+                >
+                  {num}
+                </div>
+              ))}
+            </div>
+            
+            {gameStatus.last_number && (
+              <div className="text-center">
+                <div className="inline-block bg-red-500 text-white text-3xl font-bold rounded-full h-20 w-20 flex items-center justify-center shadow-lg animate-pulse">
+                  {gameStatus.last_number}
+                </div>
+                <p className="mt-2 text-lg font-semibold text-red-600">Último número sorteado</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Mis Cartones */}
+        <Card>
+          <CardHeader>
+            <CardTitle>🎫 Mis Cartones ({gameStatus.user_cards.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {gameStatus.user_cards.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500 mb-4">No tienes cartones en esta partida</p>
+                <Button 
+                  onClick={() => window.location.href = '/buy-cards'}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  Comprar Cartones
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {gameStatus.user_cards.map((card) => (
+                  <BingoCardDisplay
+                    key={card.id}
+                    numbers={card.numbers}
+                    cardNumber={card.card_number}
+                    hasLineWin={card.has_line_win}
+                    hasFullCardWin={card.has_full_card_win}
+                    linePrize={card.line_prize_won}
+                    fullCardPrize={card.full_card_prize_won}
+                    drawnNumbers={gameStatus.drawn_numbers}
+                    isLive={true}
+                  />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Estado del Juego */}
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle>📊 Estado del Juego</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <p className="text-2xl font-bold text-blue-600">{gameStatus.total_numbers_drawn}</p>
+                <p className="text-sm text-gray-600">Números Sorteados</p>
+              </div>
+              <div className="text-center p-4 bg-green-50 rounded-lg">
+                <p className="text-2xl font-bold text-green-600">
+                  {gameStatus.game_status === 'completed' ? 'Finalizado' : 'En Vivo'}
+                </p>
+                <p className="text-sm text-gray-600">Estado</p>
+              </div>
+              <div className="text-center p-4 bg-purple-50 rounded-lg">
+                <p className="text-2xl font-bold text-purple-600">{gameStatus.recent_winners.length}</p>
+                <p className="text-sm text-gray-600">Ganadores</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
 const HomePage = () => {
   const [availableCards, setAvailableCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);

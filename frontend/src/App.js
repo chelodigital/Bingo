@@ -1142,6 +1142,40 @@ const AdminPanel = () => {
           </p>
         </div>
 
+        {/* Bolitas Sorteadas */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              🎯 Bolitas Sorteadas ({dashboardData.current_game?.drawn_numbers?.length || 0}/90)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-10 gap-2 mb-6">
+              {Array.from({length: 90}, (_, i) => i + 1).map(num => (
+                <div
+                  key={num}
+                  className={`h-10 w-10 flex items-center justify-center rounded-full font-bold text-sm border-2 transition-all ${
+                    dashboardData.current_game?.drawn_numbers?.includes(num)
+                      ? 'bg-yellow-400 text-yellow-900 border-yellow-600 shadow-lg transform scale-110'
+                      : 'bg-gray-100 text-gray-400 border-gray-300'
+                  }`}
+                >
+                  {num}
+                </div>
+              ))}
+            </div>
+            
+            {dashboardData.current_game?.drawn_numbers?.length > 0 && (
+              <div className="text-center mb-4">
+                <div className="inline-block bg-red-500 text-white text-4xl font-bold rounded-full h-24 w-24 flex items-center justify-center shadow-lg">
+                  {dashboardData.current_game.drawn_numbers[dashboardData.current_game.drawn_numbers.length - 1]}
+                </div>
+                <p className="mt-2 text-lg font-semibold text-red-600">Última bolita sorteada</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Game Control */}
         <Card className="mb-8">
           <CardHeader>
@@ -1153,25 +1187,12 @@ const AdminPanel = () => {
           <CardContent>
             <div className="flex items-center gap-4 mb-4">
               <div className="text-sm">
-                <strong>Números sorteados:</strong> {dashboardData.current_game?.drawn_numbers?.length || 0}/90
-              </div>
-              <div className="text-sm">
                 <strong>Estado:</strong> {dashboardData.current_game?.is_completed ? 'Completada' : 'Activa'}
               </div>
-            </div>
-            
-            {dashboardData.current_game?.drawn_numbers?.length > 0 && (
-              <div className="mb-4">
-                <strong>Últimos números:</strong>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {dashboardData.current_game.drawn_numbers.slice(-10).map((num, index) => (
-                    <Badge key={index} className="bg-blue-100 text-blue-800">
-                      {num}
-                    </Badge>
-                  ))}
-                </div>
+              <div className="text-sm">
+                <strong>Números sorteados:</strong> {dashboardData.current_game?.drawn_numbers?.length || 0}/90
               </div>
-            )}
+            </div>
             
             <div className="space-y-4">
               <div className="flex flex-wrap gap-4">
@@ -1191,10 +1212,19 @@ const AdminPanel = () => {
                 >
                   Completar Partida
                 </Button>
+
+                {dashboardData.current_game?.is_completed && (
+                  <Button
+                    onClick={restartGame}
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    🔄 Reiniciar Juego
+                  </Button>
+                )}
               </div>
 
               <div className="border-t pt-4">
-                <h4 className="font-semibold mb-2">📝 Ingresar Número Manualmente:</h4>
+                <h4 className="font-semibold mb-2">📝 Ingresar Bolita Manualmente:</h4>
                 <div className="flex gap-2 items-center">
                   <Input
                     type="number"
@@ -1211,12 +1241,12 @@ const AdminPanel = () => {
                     disabled={drawingNumber || !manualNumber || dashboardData.current_game?.is_completed}
                     className="bg-green-600 hover:bg-green-700"
                   >
-                    ✏️ Ingresar
+                    ✏️ Ingresar Bolita
                   </Button>
                   <span className="text-sm text-gray-600">
                     {dashboardData.current_game?.is_completed ? 
                       "Juego completado" : 
-                      "El juego se detendrá automáticamente con ganadores"
+                      "Línea: pausa, Cartón completo: finaliza"
                     }
                   </span>
                 </div>

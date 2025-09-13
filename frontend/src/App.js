@@ -983,6 +983,7 @@ const AdminPanel = () => {
 
   useEffect(() => {
     fetchDashboardData();
+    fetchAdminCards();
   }, []);
 
   const fetchDashboardData = async () => {
@@ -993,6 +994,24 @@ const AdminPanel = () => {
       console.error('Error fetching dashboard data:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchAvailableCards = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/available-cards?limit=30`);
+      setAvailableCards(response.data.cards);
+    } catch (error) {
+      console.error('Error fetching available cards:', error);
+    }
+  };
+
+  const fetchAdminCards = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/my-cards`);
+      setAdminCards(response.data.admin_cards);
+    } catch (error) {
+      console.error('Error fetching admin cards:', error);
     }
   };
 

@@ -1078,8 +1078,9 @@ async def admin_manual_draw(request: ManualDrawRequest, current_admin: User = De
     }
 
 @api_router.post("/admin/take-cards")
-async def admin_take_cards(card_ids: List[str], current_admin: User = Depends(get_current_admin_user)):
+async def admin_take_cards(request: AdminTakeCardsRequest, current_admin: User = Depends(get_current_admin_user)):
     """Admin takes cards directly without payment"""
+    card_ids = request.card_ids
     if not card_ids or len(card_ids) > 50:
         raise HTTPException(status_code=400, detail="Must select between 1 and 50 cards")
     

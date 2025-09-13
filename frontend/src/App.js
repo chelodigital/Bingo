@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, createContext, useContext } from "react";
 import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Button } from "./components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
@@ -11,24 +11,136 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./components/ui/dialog";
 import { Alert, AlertDescription } from "./components/ui/alert";
 import { Separator } from "./components/ui/separator";
-import { Users, CreditCard, Trophy, Play, Shuffle } from "lucide-react";
+import { Switch } from "./components/ui/switch";
+import { Users, CreditCard, Trophy, Play, Shuffle, LogOut, User, Shield, DollarSign, Target, Gift } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = null }) => {
+// Auth Context
+const AuthContext = createContext();
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+
+const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('token'));
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (token) {
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      fetchUserProfile();
+    } else {
+      setLoading(false);
+    }
+  }, [token]);
+
+  const fetchUserProfile = async () => {
+    try {
+      const response = await axios.get(`${API}/auth/me`);
+      setUser(response.data);
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+      logout();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const login = async (email, password) => {
+    try {
+      const response = await axios.post(`${API}/auth/login`, { email, password });
+      const { access_token, user: userData } = response.data;
+      
+      setToken(access_token);
+      setUser(userData);
+      localStorage.setItem('token', access_token);
+      axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+      
+      return { success: true };
+    } catch (error) {
+      return { 
+        success: false, 
+        error: error.response?.data?.detail || 'Error al iniciar sesión' 
+      };
+    }
+  };
+
+  const register = async (email, name, password) => {
+    try {
+      const response = await axios.post(`${API}/auth/register`, { email, name, password });
+      const { access_token, user: userData } = response.data;
+      
+      setToken(access_token);
+      setUser(userData);
+      localStorage.setItem('token', access_token);
+      axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+      
+      return { success: true };
+    } catch (error) {
+      return { 
+        success: false, 
+        error: error.response?.data?.detail || 'Error al registrarse' 
+      };
+    }
+  };
+
+  const logout = () => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('token');
+    delete axios.defaults.headers.common['Authorization'];
+  };
+
+  const value = {
+    user,
+    token,
+    loading,
+    login,
+    register,
+    logout
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = null, hasLineWin = false, hasFullCardWin = false, linePrize = 0, fullCardPrize = 0 }) => {
+  const totalPrize = linePrize + fullCardPrize;
+  
   return (
     <div 
-      className={`bg-white border-2 rounded-lg p-4 cursor-pointer transition-all ${
+      className={`bg-white border-2 rounded-lg p-4 cursor-pointer transition-all relative ${
         isSelected ? 'border-emerald-500 shadow-lg' : 'border-gray-200 hover:border-emerald-300'
       }`}
       onClick={onClick}
     >
+      {(hasLineWin || hasFullCardWin) && (
+        <div className="absolute -top-2 -right-2 z-10">
+          <Badge className="bg-yellow-500 text-yellow-900 font-bold">
+            ¡GANADOR! €{totalPrize.toFixed(2)}
+          </Badge>
+        </div>
+      )}
+      
       <div className="text-center mb-3">
         <Badge variant="outline" className="font-bold text-emerald-700">
           {cardNumber}
         </Badge>
+        {(hasLineWin || hasFullCardWin) && (
+          <div className="mt-1 text-xs">
+            {hasLineWin && <div className="text-blue-600">Línea: €{linePrize.toFixed(2)}</div>}
+            {hasFullCardWin && <div className="text-purple-600">Cartón: €{fullCardPrize.toFixed(2)}</div>}
+          </div>
+        )}
       </div>
+      
       <div className="grid grid-cols-9 gap-1 text-xs">
         {numbers.map((row, rowIndex) => 
           row.map((number, colIndex) => (
@@ -47,35 +159,293 @@ const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = n
   );
 };
 
+const LoginForm = () => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({ email: '', name: '', password: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login, register } = useAuth();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const result = isLogin 
+        ? await login(formData.email, formData.password)
+        : await register(formData.email, formData.name, formData.password);
+
+      if (!result.success) {
+        setError(result.error);
+      }
+    } catch (err) {
+      setError('Error de conexión');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl">
+            🎱 Lotería Bingo Español
+          </CardTitle>
+          <CardDescription>
+            {isLogin ? 'Inicia sesión en tu cuenta' : 'Crea tu cuenta nueva'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <Alert className="border-red-200 bg-red-50">
+                <AlertDescription className="text-red-700">{error}</AlertDescription>
+              </Alert>
+            )}
+            
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({...formData, email: e.target.value})}
+                required
+              />
+            </div>
+            
+            {!isLogin && (
+              <div>
+                <Label htmlFor="name">Nombre</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({...formData, name: e.target.value})}
+                  required
+                />
+              </div>
+            )}
+            
+            <div>
+              <Label htmlFor="password">Contraseña</Label>
+              <Input
+                id="password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({...formData, password: e.target.value})}
+                required
+              />
+            </div>
+            
+            <Button 
+              type="submit" 
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+              disabled={loading}
+            >
+              {loading ? 'Procesando...' : (isLogin ? 'Iniciar Sesión' : 'Registrarse')}
+            </Button>
+          </form>
+          
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              className="text-emerald-600 hover:text-emerald-700 text-sm"
+              onClick={() => setIsLogin(!isLogin)}
+            >
+              {isLogin ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Inicia sesión'}
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+const GameInstructions = () => {
+  const [instructions, setInstructions] = useState(null);
+
+  useEffect(() => {
+    fetchInstructions();
+  }, []);
+
+  const fetchInstructions = async () => {
+    try {
+      const response = await axios.get(`${API}/game/instructions`);
+      setInstructions(response.data);
+    } catch (error) {
+      console.error('Error fetching instructions:', error);
+    }
+  };
+
+  if (!instructions) return null;
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Target className="h-5 w-5" />
+          {instructions.title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <div>
+            <h4 className="font-semibold mb-2">Reglas del Juego:</h4>
+            <ul className="text-sm space-y-1">
+              {instructions.rules.map((rule, index) => (
+                <li key={index} className="text-gray-700">{rule}</li>
+              ))}
+            </ul>
+          </div>
+          
+          <Separator />
+          
+          <div>
+            <h4 className="font-semibold mb-2">Distribución de Premios:</h4>
+            <div className="grid md:grid-cols-3 gap-4 text-sm">
+              <div className="p-3 bg-blue-50 rounded-lg">
+                <strong>Premio de Línea</strong>
+                <p className="text-blue-700">{instructions.prize_distribution.line_prize}</p>
+              </div>
+              <div className="p-3 bg-purple-50 rounded-lg">
+                <strong>Premio Principal</strong>
+                <p className="text-purple-700">{instructions.prize_distribution.full_card_prize}</p>
+              </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
+                <strong>Comisión</strong>
+                <p className="text-gray-700">{instructions.prize_distribution.admin_commission}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+const GameStats = () => {
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    fetchStats();
+    const interval = setInterval(fetchStats, 30000); // Update every 30 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchStats = async () => {
+    try {
+      const response = await axios.get(`${API}/game/stats`);
+      setStats(response.data);
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+    }
+  };
+
+  if (!stats) return null;
+
+  return (
+    <div className="grid md:grid-cols-4 gap-4 mb-6">
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-blue-600" />
+            <div>
+              <p className="text-sm text-gray-600">Cartones Vendidos</p>
+              <p className="text-xl font-bold text-blue-600">{stats.cards_sold}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2">
+            <DollarSign className="h-4 w-4 text-green-600" />
+            <div>
+              <p className="text-sm text-gray-600">Total Recaudado</p>
+              <p className="text-xl font-bold text-green-600">€{stats.total_sales.toFixed(2)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-yellow-600" />
+            <div>
+              <p className="text-sm text-gray-600">Premio Línea</p>
+              <p className="text-xl font-bold text-yellow-600">€{stats.line_prize_pool.toFixed(2)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-purple-600" />
+            <div>
+              <p className="text-sm text-gray-600">Premio Principal</p>
+              <p className="text-xl font-bold text-purple-600">€{stats.full_card_prize_pool.toFixed(2)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
 const HomePage = () => {
   const [availableCards, setAvailableCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
-  const [customerEmail, setCustomerEmail] = useState("");
-  const [customerName, setCustomerName] = useState("");
+  const [cardCount, setCardCount] = useState(1);
+  const [isRandom, setIsRandom] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const { user } = useAuth();
 
   useEffect(() => {
-    fetchAvailableCards();
-  }, []);
+    if (isRandom) {
+      fetchRandomCards();
+    } else {
+      fetchAvailableCards();
+    }
+  }, [isRandom, cardCount]);
 
   const fetchAvailableCards = async () => {
     try {
       const response = await axios.get(`${API}/cards/available`);
       setAvailableCards(response.data);
+      setSelectedCards([]);
     } catch (error) {
       console.error("Error fetching cards:", error);
       setError("Error al cargar los cartones disponibles");
     }
   };
 
+  const fetchRandomCards = async () => {
+    try {
+      const response = await axios.get(`${API}/cards/random/${cardCount}`);
+      setAvailableCards(response.data);
+      setSelectedCards(response.data); // Auto-select random cards
+    } catch (error) {
+      console.error("Error fetching random cards:", error);
+      setError("Error al cargar cartones aleatorios");
+    }
+  };
+
   const toggleCardSelection = (card) => {
+    if (isRandom) return; // Can't manually select in random mode
+    
     setSelectedCards(prev => {
       const isSelected = prev.find(c => c.id === card.id);
       if (isSelected) {
         return prev.filter(c => c.id !== card.id);
-      } else if (prev.length < 10) {
+      } else if (prev.length < 50) {
         return [...prev, card];
       }
       return prev;
@@ -83,21 +453,15 @@ const HomePage = () => {
   };
 
   const handlePurchase = async () => {
-    if (!customerEmail || selectedCards.length === 0) {
-      setError("Por favor, completa el email y selecciona al menos un cartón");
-      return;
-    }
-
     setIsLoading(true);
     setError("");
 
     try {
       const hostUrl = window.location.origin;
       const response = await axios.post(`${API}/purchase/create`, {
-        customer_email: customerEmail,
-        customer_name: customerName,
-        card_count: selectedCards.length,
-        host_url: hostUrl
+        card_count: isRandom ? cardCount : selectedCards.length,
+        host_url: hostUrl,
+        is_random: isRandom
       });
 
       // Redirect to Stripe checkout
@@ -110,7 +474,8 @@ const HomePage = () => {
     }
   };
 
-  const totalPrice = selectedCards.length * 5; // 5 EUR per card
+  const cardsToShow = isRandom ? selectedCards : availableCards.slice(0, 30);
+  const totalPrice = isRandom ? cardCount * BINGO_PRICE : selectedCards.length * BINGO_PRICE;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-100">
@@ -120,19 +485,16 @@ const HomePage = () => {
             🎱 Lotería Bingo Español
           </h1>
           <p className="text-emerald-600 text-lg">
-            Selecciona tus cartones favoritos y participa en el sorteo
+            ¡Bienvenido {user?.name}! Selecciona tus cartones y participa
           </p>
         </div>
+
+        <GameStats />
+        <GameInstructions />
 
         {error && (
           <Alert className="mb-6 border-red-200 bg-red-50">
             <AlertDescription className="text-red-700">{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {success && (
-          <Alert className="mb-6 border-green-200 bg-green-50">
-            <AlertDescription className="text-green-700">{success}</AlertDescription>
           </Alert>
         )}
 
@@ -143,28 +505,54 @@ const HomePage = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <CreditCard className="h-5 w-5" />
-                  Cartones Disponibles
+                  Selección de Cartones
                 </CardTitle>
                 <CardDescription>
-                  Haz clic en los cartones que desees comprar (máximo 10)
+                  {isRandom ? 'Cartones seleccionados aleatoriamente' : 'Haz clic en los cartones que desees comprar'}
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                <div className="mb-4 flex items-center gap-4">
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      id="random-mode"
+                      checked={isRandom}
+                      onCheckedChange={setIsRandom}
+                    />
+                    <Label htmlFor="random-mode">Selección Aleatoria</Label>
+                  </div>
+                  
+                  {isRandom && (
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="card-count">Cantidad:</Label>
+                      <Input
+                        id="card-count"
+                        type="number"
+                        min="1"
+                        max="50"
+                        value={cardCount}
+                        onChange={(e) => setCardCount(parseInt(e.target.value) || 1)}
+                        className="w-20"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {availableCards.slice(0, 30).map((card) => (
+                  {cardsToShow.map((card) => (
                     <BingoCardDisplay
                       key={card.id}
                       numbers={card.numbers}
                       cardNumber={card.card_number}
-                      isSelected={selectedCards.find(c => c.id === card.id)}
+                      isSelected={isRandom || selectedCards.find(c => c.id === card.id)}
                       onClick={() => toggleCardSelection(card)}
                     />
                   ))}
                 </div>
                 
-                {availableCards.length === 0 && (
+                {cardsToShow.length === 0 && (
                   <div className="text-center py-8 text-gray-500">
-                    No hay cartones disponibles. Genera nuevos cartones desde el panel de administración.
+                    No hay cartones disponibles en este momento.
                   </div>
                 )}
               </CardContent>
@@ -177,31 +565,14 @@ const HomePage = () => {
               <CardHeader>
                 <CardTitle>Finalizar Compra</CardTitle>
                 <CardDescription>
-                  {selectedCards.length} cartón{selectedCards.length !== 1 ? 'es' : ''} seleccionado{selectedCards.length !== 1 ? 's' : ''}
+                  {isRandom ? cardCount : selectedCards.length} cartón{(isRandom ? cardCount : selectedCards.length) !== 1 ? 'es' : ''} seleccionado{(isRandom ? cardCount : selectedCards.length) !== 1 ? 's' : ''}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="email">Email *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="tu@email.com"
-                    required
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="name">Nombre (opcional)</Label>
-                  <Input
-                    id="name"
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Tu nombre"
-                  />
+                <div className="p-3 bg-blue-50 rounded-lg">
+                  <p className="text-sm text-blue-700 font-semibold">Usuario:</p>
+                  <p className="text-blue-800">{user?.name}</p>
+                  <p className="text-blue-600 text-sm">{user?.email}</p>
                 </div>
 
                 <Separator />
@@ -209,7 +580,7 @@ const HomePage = () => {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span>Cartones:</span>
-                    <span>{selectedCards.length}</span>
+                    <span>{isRandom ? cardCount : selectedCards.length}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Precio por cartón:</span>
@@ -223,7 +594,7 @@ const HomePage = () => {
 
                 <Button
                   onClick={handlePurchase}
-                  disabled={selectedCards.length === 0 || !customerEmail || isLoading}
+                  disabled={(isRandom ? cardCount === 0 : selectedCards.length === 0) || isLoading}
                   className="w-full bg-emerald-600 hover:bg-emerald-700"
                   size="lg"
                 >
@@ -238,274 +609,351 @@ const HomePage = () => {
   );
 };
 
-const AdminPanel = () => {
-  const [salesData, setSalesData] = useState({ purchases: [], customers: [], sold_cards: [] });
-  const [activeGames, setActiveGames] = useState([]);
-  const [newGameName, setNewGameName] = useState("");
-  const [selectedGame, setSelectedGame] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
+const UserDashboard = () => {
+  const [userCards, setUserCards] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
 
   useEffect(() => {
-    fetchSalesData();
-    fetchActiveGames();
+    fetchUserCards();
   }, []);
 
-  const fetchSalesData = async () => {
+  const fetchUserCards = async () => {
     try {
-      const response = await axios.get(`${API}/admin/sales`);
-      setSalesData(response.data);
+      const response = await axios.get(`${API}/user/cards`);
+      setUserCards(response.data);
     } catch (error) {
-      console.error("Error fetching sales data:", error);
-    }
-  };
-
-  const fetchActiveGames = async () => {
-    try {
-      const response = await axios.get(`${API}/games/active`);
-      setActiveGames(response.data);
-    } catch (error) {
-      console.error("Error fetching games:", error);
-    }
-  };
-
-  const generateCards = async (count) => {
-    setIsLoading(true);
-    try {
-      await axios.post(`${API}/cards/generate/${count}`);
-      alert(`${count} cartones generados exitosamente`);
-    } catch (error) {
-      console.error("Error generating cards:", error);
-      alert("Error al generar cartones");
+      console.error('Error fetching user cards:', error);
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
-  const createGame = async () => {
-    if (!newGameName) return;
+  const totalWinnings = userCards.reduce((sum, card) => 
+    sum + (card.line_prize_won || 0) + (card.full_card_prize_won || 0), 0
+  );
 
-    try {
-      await axios.post(`${API}/games/create`, { game_name: newGameName });
-      setNewGameName("");
-      fetchActiveGames();
-    } catch (error) {
-      console.error("Error creating game:", error);
-    }
-  };
+  const winningCards = userCards.filter(card => 
+    card.has_line_win || card.has_full_card_win
+  );
 
-  const drawNumber = async (gameId) => {
-    try {
-      const response = await axios.post(`${API}/games/draw`, { game_id: gameId });
-      alert(`Número sorteado: ${response.data.drawn_number}\nNuevos ganadores: ${response.data.new_winners.length}`);
-      fetchActiveGames();
-    } catch (error) {
-      console.error("Error drawing number:", error);
-      alert("Error al sortear número: " + (error.response?.data?.detail || "Error desconocido"));
-    }
-  };
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p>Cargando tus cartones...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="container mx-auto px-4 py-8">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-blue-800 mb-4">
-            🎮 Panel de Administración
+            🏆 Mi Dashboard
           </h1>
           <p className="text-blue-600 text-lg">
-            Gestiona cartones, ventas y sorteos
+            Bienvenido {user?.name}, aquí tienes tus cartones y premios
           </p>
         </div>
 
-        <Tabs defaultValue="sales" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="sales">Ventas</TabsTrigger>
-            <TabsTrigger value="cards">Cartones</TabsTrigger>
-            <TabsTrigger value="games">Sorteos</TabsTrigger>
-            <TabsTrigger value="winners">Ganadores</TabsTrigger>
-          </TabsList>
+        {/* Stats Cards */}
+        <div className="grid md:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <CreditCard className="h-8 w-8 text-blue-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-blue-600">{userCards.length}</p>
+                <p className="text-sm text-gray-600">Cartones Comprados</p>
+              </div>
+            </CardContent>
+          </Card>
 
-          <TabsContent value="sales">
-            <div className="grid md:grid-cols-3 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Users className="h-5 w-5" />
-                    Clientes
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold text-blue-600 mb-2">
-                    {salesData.customers.length}
-                  </div>
-                  <p className="text-gray-600">Total de clientes registrados</p>
-                </CardContent>
-              </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <Trophy className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-yellow-600">{winningCards.length}</p>
+                <p className="text-sm text-gray-600">Cartones Ganadores</p>
+              </div>
+            </CardContent>
+          </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CreditCard className="h-5 w-5" />
-                    Ventas
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold text-green-600 mb-2">
-                    {salesData.purchases.length}
-                  </div>
-                  <p className="text-gray-600">Total de ventas realizadas</p>
-                </CardContent>
-              </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <Gift className="h-8 w-8 text-green-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-green-600">€{totalWinnings.toFixed(2)}</p>
+                <p className="text-sm text-gray-600">Total Ganado</p>
+              </div>
+            </CardContent>
+          </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Trophy className="h-5 w-5" />
-                    Cartones Vendidos
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold text-purple-600 mb-2">
-                    {salesData.sold_cards.length}
-                  </div>
-                  <p className="text-gray-600">Total de cartones vendidos</p>
-                </CardContent>
-              </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <DollarSign className="h-8 w-8 text-purple-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-purple-600">€{(userCards.length * 5).toFixed(2)}</p>
+                <p className="text-sm text-gray-600">Total Invertido</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* User Cards */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Mis Cartones</CardTitle>
+            <CardDescription>
+              Todos tus cartones comprados y su estado actual
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {userCards.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500 mb-4">No tienes cartones comprados aún</p>
+                <Button className="bg-blue-600 hover:bg-blue-700">
+                  Comprar Cartones
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {userCards.map((card) => (
+                  <BingoCardDisplay
+                    key={card.id}
+                    numbers={card.numbers}
+                    cardNumber={card.card_number}
+                    hasLineWin={card.has_line_win}
+                    hasFullCardWin={card.has_full_card_win}
+                    linePrize={card.line_prize_won || 0}
+                    fullCardPrize={card.full_card_prize_won || 0}
+                  />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+const AdminPanel = () => {
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [drawingNumber, setDrawingNumber] = useState(false);
+  const { user } = useAuth();
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/dashboard`);
+      setDashboardData(response.data);
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const drawNumber = async () => {
+    setDrawingNumber(true);
+    try {
+      const response = await axios.post(`${API}/admin/draw-number`);
+      alert(`¡Número sorteado: ${response.data.drawn_number}!\nNuevos ganadores: ${response.data.new_winners}`);
+      fetchDashboardData(); // Refresh data
+    } catch (error) {
+      console.error('Error drawing number:', error);
+      alert('Error al sortear número: ' + (error.response?.data?.detail || 'Error desconocido'));
+    } finally {
+      setDrawingNumber(false);
+    }
+  };
+
+  const completeGame = async () => {
+    if (!confirm('¿Estás seguro de que quieres completar la partida? Esta acción no se puede deshacer.')) {
+      return;
+    }
+
+    try {
+      const response = await axios.post(`${API}/admin/complete-game`);
+      alert(`¡Partida completada!\nGanadores de línea: ${response.data.line_winners}\nGanadores de cartón: ${response.data.full_card_winners}\nPremio por línea: €${response.data.line_prize_per_winner.toFixed(2)}\nPremio por cartón: €${response.data.full_card_prize_per_winner.toFixed(2)}`);
+      fetchDashboardData(); // Refresh data
+    } catch (error) {
+      console.error('Error completing game:', error);
+      alert('Error al completar partida: ' + (error.response?.data?.detail || 'Error desconocido'));
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-pink-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p>Cargando panel de administración...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!dashboardData) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-pink-100 flex items-center justify-center">
+        <p>Error al cargar datos del panel</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-red-50 to-pink-100">
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-red-800 mb-4">
+            ⚡ Panel de Administración
+          </h1>
+          <p className="text-red-600 text-lg">
+            Bienvenido Admin {user?.name}
+          </p>
+        </div>
+
+        {/* Game Control */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Play className="h-5 w-5" />
+              Control de Partida: {dashboardData.current_game?.name}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4 mb-4">
+              <div className="text-sm">
+                <strong>Números sorteados:</strong> {dashboardData.current_game?.drawn_numbers?.length || 0}/90
+              </div>
+              <div className="text-sm">
+                <strong>Estado:</strong> {dashboardData.current_game?.is_completed ? 'Completada' : 'Activa'}
+              </div>
             </div>
-
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle>Historial de Ventas</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {salesData.purchases.map((purchase) => (
-                    <div key={purchase.id} className="flex justify-between items-center p-4 border rounded-lg">
-                      <div>
-                        <p className="font-semibold">{purchase.customer_email}</p>
-                        <p className="text-sm text-gray-600">
-                          {purchase.card_ids.length} cartones - €{purchase.total_amount}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {new Date(purchase.created_at).toLocaleString('es-ES')}
-                        </p>
-                      </div>
-                      <Badge variant={purchase.payment_status === 'paid' ? 'default' : 'secondary'}>
-                        {purchase.payment_status}
-                      </Badge>
-                    </div>
+            
+            {dashboardData.current_game?.drawn_numbers?.length > 0 && (
+              <div className="mb-4">
+                <strong>Últimos números:</strong>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {dashboardData.current_game.drawn_numbers.slice(-10).map((num, index) => (
+                    <Badge key={index} className="bg-blue-100 text-blue-800">
+                      {num}
+                    </Badge>
                   ))}
                 </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="cards">
-            <Card>
-              <CardHeader>
-                <CardTitle>Generar Cartones</CardTitle>
-                <CardDescription>
-                  Crea nuevos cartones de bingo para la venta
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex gap-4">
-                  <Button
-                    onClick={() => generateCards(10)}
-                    disabled={isLoading}
-                    className="bg-green-600 hover:bg-green-700"
-                  >
-                    Generar 10 Cartones
-                  </Button>
-                  <Button
-                    onClick={() => generateCards(50)}
-                    disabled={isLoading}
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    Generar 50 Cartones
-                  </Button>
-                  <Button
-                    onClick={() => generateCards(100)}
-                    disabled={isLoading}
-                    className="bg-purple-600 hover:bg-purple-700"
-                  >
-                    Generar 100 Cartones
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="games">
-            <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Crear Nuevo Sorteo</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex gap-4">
-                    <Input
-                      placeholder="Nombre del sorteo"
-                      value={newGameName}
-                      onChange={(e) => setNewGameName(e.target.value)}
-                    />
-                    <Button onClick={createGame} disabled={!newGameName}>
-                      Crear Sorteo
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Sorteos Activos</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {activeGames.map((game) => (
-                      <div key={game.id} className="flex justify-between items-center p-4 border rounded-lg">
-                        <div>
-                          <h3 className="font-semibold">{game.name}</h3>
-                          <p className="text-sm text-gray-600">
-                            Números sorteados: {game.drawn_numbers.length}/90
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            Creado: {new Date(game.created_at).toLocaleString('es-ES')}
-                          </p>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => drawNumber(game.id)}
-                            size="sm"
-                            className="bg-orange-600 hover:bg-orange-700"
-                          >
-                            <Shuffle className="h-4 w-4 mr-2" />
-                            Sortear Número
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              </div>
+            )}
+            
+            <div className="flex gap-4">
+              <Button
+                onClick={drawNumber}
+                disabled={drawingNumber || dashboardData.current_game?.is_completed}
+                className="bg-orange-600 hover:bg-orange-700"
+              >
+                <Shuffle className="h-4 w-4 mr-2" />
+                {drawingNumber ? 'Sorteando...' : 'Sortear Número'}
+              </Button>
+              
+              <Button
+                onClick={completeGame}
+                disabled={dashboardData.current_game?.is_completed || (dashboardData.current_game?.drawn_numbers?.length || 0) === 0}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                Completar Partida
+              </Button>
             </div>
-          </TabsContent>
+          </CardContent>
+        </Card>
 
-          <TabsContent value="winners">
-            <Card>
-              <CardHeader>
-                <CardTitle>Ganadores</CardTitle>
-                <CardDescription>
-                  Lista de todos los ganadores por sorteo
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-center text-gray-500 py-8">
-                  Funcionalidad de ganadores próximamente...
-                </p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+        {/* Stats */}
+        <div className="grid md:grid-cols-5 gap-6 mb-8">
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <CreditCard className="h-8 w-8 text-blue-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-blue-600">{dashboardData.stats.cards_sold}</p>
+                <p className="text-sm text-gray-600">Vendidos</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <Users className="h-8 w-8 text-green-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-green-600">{dashboardData.stats.cards_available}</p>
+                <p className="text-sm text-gray-600">Disponibles</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <DollarSign className="h-8 w-8 text-purple-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-purple-600">€{dashboardData.stats.total_sales.toFixed(2)}</p>
+                <p className="text-sm text-gray-600">Ventas Totales</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <Trophy className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-yellow-600">€{(dashboardData.stats.line_prize_pool + dashboardData.stats.full_card_prize_pool).toFixed(2)}</p>
+                <p className="text-sm text-gray-600">Total Premios</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <Gift className="h-8 w-8 text-red-600 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-red-600">€{dashboardData.stats.admin_profit.toFixed(2)}</p>
+                <p className="text-sm text-gray-600">Tu Ganancia (20%)</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Purchases */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Compras Recientes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {dashboardData.recent_purchases.map((purchase) => (
+                <div key={purchase.id} className="flex justify-between items-center p-4 border rounded-lg">
+                  <div>
+                    <p className="font-semibold">{purchase.customer_name}</p>
+                    <p className="text-sm text-gray-600">{purchase.customer_email}</p>
+                    <p className="text-sm text-gray-600">
+                      {purchase.card_ids.length} cartones - €{purchase.total_amount.toFixed(2)}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {new Date(purchase.created_at).toLocaleString('es-ES')}
+                    </p>
+                  </div>
+                  <Badge variant="default" className="bg-green-100 text-green-800">
+                    PAGADO
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
@@ -514,6 +962,7 @@ const AdminPanel = () => {
 const SuccessPage = () => {
   const [status, setStatus] = useState("checking");
   const [purchaseData, setPurchaseData] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -521,6 +970,8 @@ const SuccessPage = () => {
     
     if (sessionId) {
       checkPaymentStatus(sessionId);
+    } else {
+      setStatus("error");
     }
   }, []);
 
@@ -559,7 +1010,7 @@ const SuccessPage = () => {
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">
             {status === "checking" && "🔄 Verificando pago..."}
-            {status === "success" && "✅ ¡Pago exitoso!"}
+            {status === "success" && "✅ ¡Compra exitosa!"}
             {status === "expired" && "⏰ Sesión expirada"}
             {status === "timeout" && "⏱️ Tiempo agotado"}
             {status === "error" && "❌ Error"}
@@ -567,7 +1018,10 @@ const SuccessPage = () => {
         </CardHeader>
         <CardContent className="text-center space-y-4">
           {status === "checking" && (
-            <p>Verificando el estado de tu pago...</p>
+            <div>
+              <div className="animate-spin w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+              <p>Verificando el estado de tu pago...</p>
+            </div>
           )}
           
           {status === "success" && (
@@ -575,9 +1029,15 @@ const SuccessPage = () => {
               <p className="text-green-600 font-semibold mb-4">
                 ¡Tu compra se ha procesado correctamente!
               </p>
-              <p className="text-sm text-gray-600">
-                Recibirás un email con los detalles de tus cartones.
+              <p className="text-sm text-gray-600 mb-4">
+                Tus cartones ya están disponibles en tu dashboard.
               </p>
+              <Button 
+                onClick={() => navigate('/dashboard')}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                Ver Mis Cartones
+              </Button>
             </div>
           )}
 
@@ -586,7 +1046,7 @@ const SuccessPage = () => {
               <p className="text-red-600 mb-4">
                 Hubo un problema con el pago. Por favor, intenta de nuevo.
               </p>
-              <Button onClick={() => window.location.href = "/"}>
+              <Button onClick={() => navigate('/')}>
                 Volver al inicio
               </Button>
             </div>
@@ -597,17 +1057,141 @@ const SuccessPage = () => {
   );
 };
 
+const Navbar = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="bg-white shadow-sm border-b">
+      <div className="container mx-auto px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-6">
+            <h2 className="text-xl font-bold text-emerald-800">🎱 Bingo Español</h2>
+            <nav className="flex gap-4">
+              <Button
+                variant="ghost"
+                onClick={() => navigate('/')}
+                className="text-emerald-700 hover:text-emerald-800"
+              >
+                Comprar Cartones
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => navigate('/dashboard')}
+                className="text-blue-700 hover:text-blue-800"
+              >
+                <User className="h-4 w-4 mr-2" />
+                Mi Dashboard
+              </Button>
+              {user?.is_admin && (
+                <Button
+                  variant="ghost"
+                  onClick={() => navigate('/admin')}
+                  className="text-red-700 hover:text-red-800"
+                >
+                  <Shield className="h-4 w-4 mr-2" />
+                  Admin
+                </Button>
+              )}
+            </nav>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-600">
+              {user?.name} {user?.is_admin && '(Admin)'}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              className="text-gray-600 hover:text-gray-800"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Salir
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ProtectedRoute = ({ children, adminOnly = false }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (adminOnly && !user.is_admin) {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <>
+      <Navbar />
+      {children}
+    </>
+  );
+};
+
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/admin" element={<AdminPanel />} />
-          <Route path="/success" element={<SuccessPage />} />
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <AuthProvider>
+      <div className="App">
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginForm />} />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <HomePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <UserDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute adminOnly={true}>
+                  <AdminPanel />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/success"
+              element={
+                <ProtectedRoute>
+                  <SuccessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </div>
+    </AuthProvider>
   );
 }
 

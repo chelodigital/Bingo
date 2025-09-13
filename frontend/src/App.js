@@ -1041,13 +1041,14 @@ const AdminPanel = () => {
         </Card>
 
         {/* Stats */}
-        <div className="grid md:grid-cols-5 gap-6 mb-8">
+        <div className="grid md:grid-cols-6 gap-4 mb-8">
           <Card>
             <CardContent className="p-4">
               <div className="text-center">
-                <CreditCard className="h-8 w-8 text-blue-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-blue-600">{dashboardData.stats.cards_sold}</p>
-                <p className="text-sm text-gray-600">Vendidos</p>
+                <CreditCard className="h-6 w-6 text-blue-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-blue-600">{dashboardData.stats.cards_sold}</p>
+                <p className="text-xs text-gray-600">Vendidos</p>
+                <p className="text-xs text-gray-500">{dashboardData.stats.sales_percentage.toFixed(1)}%</p>
               </div>
             </CardContent>
           </Card>
@@ -1055,9 +1056,9 @@ const AdminPanel = () => {
           <Card>
             <CardContent className="p-4">
               <div className="text-center">
-                <Users className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-green-600">{dashboardData.stats.cards_available}</p>
-                <p className="text-sm text-gray-600">Disponibles</p>
+                <Users className="h-6 w-6 text-green-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-green-600">{dashboardData.stats.cards_available}</p>
+                <p className="text-xs text-gray-600">Disponibles</p>
               </div>
             </CardContent>
           </Card>
@@ -1065,9 +1066,9 @@ const AdminPanel = () => {
           <Card>
             <CardContent className="p-4">
               <div className="text-center">
-                <DollarSign className="h-8 w-8 text-purple-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-purple-600">€{dashboardData.stats.total_sales.toFixed(2)}</p>
-                <p className="text-sm text-gray-600">Ventas Totales</p>
+                <DollarSign className="h-6 w-6 text-purple-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-purple-600">€{dashboardData.stats.total_sales.toFixed(2)}</p>
+                <p className="text-xs text-gray-600">Recaudado</p>
               </div>
             </CardContent>
           </Card>
@@ -1075,9 +1076,9 @@ const AdminPanel = () => {
           <Card>
             <CardContent className="p-4">
               <div className="text-center">
-                <Trophy className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-yellow-600">€{(dashboardData.stats.line_prize_pool + dashboardData.stats.full_card_prize_pool).toFixed(2)}</p>
-                <p className="text-sm text-gray-600">Total Premios</p>
+                <Trophy className="h-6 w-6 text-yellow-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-yellow-600">€{dashboardData.stats.line_prize_pool.toFixed(2)}</p>
+                <p className="text-xs text-gray-600">Premio Línea</p>
               </div>
             </CardContent>
           </Card>
@@ -1085,9 +1086,19 @@ const AdminPanel = () => {
           <Card>
             <CardContent className="p-4">
               <div className="text-center">
-                <Gift className="h-8 w-8 text-red-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-red-600">€{dashboardData.stats.admin_profit.toFixed(2)}</p>
-                <p className="text-sm text-gray-600">Tu Ganancia (20%)</p>
+                <Gift className="h-6 w-6 text-purple-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-purple-600">€{dashboardData.stats.full_card_prize_pool.toFixed(2)}</p>
+                <p className="text-xs text-gray-600">Premio Principal</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-center">
+                <DollarSign className="h-6 w-6 text-red-600 mx-auto mb-2" />
+                <p className="text-xl font-bold text-red-600">€{dashboardData.stats.admin_profit.toFixed(2)}</p>
+                <p className="text-xs text-gray-600">Tu Ganancia</p>
               </div>
             </CardContent>
           </Card>

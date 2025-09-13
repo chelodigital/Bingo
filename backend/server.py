@@ -163,6 +163,7 @@ class Game(BaseModel):
     drawn_numbers: List[int] = []
     is_active: bool = True
     is_completed: bool = False
+    is_paused: bool = False
     total_sales: float = 0.0
     line_prize_amount: float = 0.0
     full_card_prize_amount: float = 0.0

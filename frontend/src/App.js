@@ -1797,12 +1797,12 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
   }
 
   if (adminOnly && !user.is_admin) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/game" replace />;
   }
 
   return (
     <>
-      <Navbar />
+      {adminOnly ? <AdminNavbar /> : <ClientNavbar />}
       {children}
     </>
   );

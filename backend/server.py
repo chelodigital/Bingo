@@ -1073,6 +1073,125 @@ async def admin_manual_draw(request: ManualDrawRequest, current_admin: User = De
         "winner_details": winners_result["winner_details"]
     }
 
+@api_router.post("/admin/take-cards")
+async def admin_take_cards(card_ids: List[str], current_admin: User = Depends(get_current_admin_user)):
+    """Admin takes cards directly without payment"""
+    if not card_ids or len(card_ids) > 50:
+        raise HTTPException(status_code=400, detail="Must select between 1 and 50 cards")
+    
+    current_game = await get_or_create_active_game()
+    
+    # Check if cards are available
+    cards = await db.bingo_cards.find({
+        "id": {"$in": card_ids},
+        "game_id": current_game.id,
+        "is_sold": False
+    }).to_list(100)
+    
+    if len(cards) != len(card_ids):
+        raise HTTPException(status_code=400, detail="Some cards are not available")
+    
+    # Mark cards as taken by admin
+    await db.bingo_cards.update_many(
+        {"id": {"$in": card_ids}},
+        {
+            "$set": {
+                "is_sold": True,
+                "sold_at": datetime.now(timezone.utc),
+                "customer_email": current_admin.email,
+                "is_admin_card": True  # Special flag for admin cards
+            }
+        }
+    )
+    
+    # Create a special "admin purchase" record
+    admin_purchase = Purchase(
+        user_id=current_admin.id,
+        customer_email=current_admin.email,
+        customer_name=current_admin.name,
+        card_ids=card_ids,
+        total_amount=0.0,  # No payment for admin
+        currency=BINGO_CURRENCY,
+        stripe_session_id="ADMIN_DIRECT",
+        payment_status="admin_direct",
+        game_id=current_game.id
+    )
+    
+    await db.purchases.insert_one(admin_purchase.model_dump())
+    
+    return {
+        "message": f"Admin successfully took {len(card_ids)} cards",
+        "cards_taken": len(card_ids),
+        "card_numbers": [card["card_number"] for card in cards]
+    }
+
+@api_router.get("/admin/available-cards")
+async def admin_get_available_cards(page: int = 1, limit: int = 30, current_admin: User = Depends(get_current_admin_user)):
+    """Get available cards for admin selection"""
+    current_game = await get_or_create_active_game()
+    
+    # Calculate skip value for pagination
+    skip = (page - 1) * limit
+    max_limit = min(limit, 50)
+    
+    # Get total count for pagination info
+    total_available = await db.bingo_cards.count_documents({
+        "game_id": current_game.id,
+        "is_sold": False
+    })
+    
+    cards = await db.bingo_cards.find({
+        "game_id": current_game.id,
+        "is_sold": False
+    }).skip(skip).limit(max_limit).to_list(max_limit)
+    
+    return {
+        "cards": [BingoCard(**card) for card in cards],
+        "total_available": total_available,
+        "page": page,
+        "limit": max_limit,
+        "total_pages": (total_available + max_limit - 1) // max_limit
+    }
+
+@api_router.get("/admin/my-cards")
+async def admin_get_my_cards(current_admin: User = Depends(get_current_admin_user)):
+    """Get cards taken by admin"""
+    current_game = await get_or_create_active_game()
+    
+    # Get admin's cards
+    admin_cards = await db.bingo_cards.find({
+        "game_id": current_game.id,
+        "customer_email": current_admin.email,
+        "is_sold": True
+    }).to_list(1000)
+    
+    # Check for wins on admin cards
+    for card in admin_cards:
+        # Check if won
+        line_win = check_line_win(card["numbers"], current_game.drawn_numbers)
+        full_card_win = check_full_card_win(card["numbers"], current_game.drawn_numbers)
+        
+        card["has_line_win"] = line_win
+        card["has_full_card_win"] = full_card_win
+        
+        # Get actual winnings
+        winner_line = await db.winners.find_one({
+            "card_id": card["id"],
+            "prize_type": "line"
+        })
+        winner_full = await db.winners.find_one({
+            "card_id": card["id"],
+            "prize_type": "full_card"
+        })
+        
+        card["line_prize_won"] = winner_line["prize_amount"] if winner_line else 0.0
+        card["full_card_prize_won"] = winner_full["prize_amount"] if winner_full else 0.0
+    
+    return {
+        "admin_cards": admin_cards,
+        "total_cards": len(admin_cards)
+    }
+
 @api_router.post("/admin/generate-more-cards")
 async def admin_generate_more_cards(count: int, current_admin: User = Depends(get_current_admin_user)):
     """Generate additional cards for current game"""

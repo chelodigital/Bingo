@@ -643,6 +643,11 @@ const HomePage = () => {
                     <span>Total:</span>
                     <span>€{totalPrice.toFixed(2)}</span>
                   </div>
+                  {totalAvailable > 0 && (
+                    <div className="text-xs text-gray-600 pt-2 border-t">
+                      {totalAvailable} cartones disponibles en total
+                    </div>
+                  )}
                 </div>
 
                 <Button

@@ -1683,7 +1683,7 @@ const SuccessPage = () => {
   );
 };
 
-const Navbar = () => {
+const ClientNavbar = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -1701,41 +1701,75 @@ const Navbar = () => {
             <nav className="flex gap-4">
               <Button
                 variant="ghost"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/game')}
                 className="text-emerald-700 hover:text-emerald-800"
               >
-                Comprar Cartones
+                🎯 Juego En Vivo
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => navigate('/buy-cards')}
+                className="text-blue-700 hover:text-blue-800"
+              >
+                🎫 Comprar Cartones
               </Button>
               <Button
                 variant="ghost"
                 onClick={() => navigate('/dashboard')}
-                className="text-blue-700 hover:text-blue-800"
+                className="text-purple-700 hover:text-purple-800"
               >
                 <User className="h-4 w-4 mr-2" />
-                Mi Dashboard
+                Mis Cartones
               </Button>
-              {user?.is_admin && (
-                <Button
-                  variant="ghost"
-                  onClick={() => navigate('/admin')}
-                  className="text-red-700 hover:text-red-800"
-                >
-                  <Shield className="h-4 w-4 mr-2" />
-                  Admin
-                </Button>
-              )}
             </nav>
           </div>
           
           <div className="flex items-center gap-4">
             <span className="text-sm text-gray-600">
-              {user?.name} {user?.is_admin && '(Admin)'}
+              {user?.name}
             </span>
             <Button
               variant="outline"
               size="sm"
               onClick={handleLogout}
               className="text-gray-600 hover:text-gray-800"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Salir
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AdminNavbar = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="bg-red-600 shadow-sm border-b">
+      <div className="container mx-auto px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-6">
+            <h2 className="text-xl font-bold text-white">⚡ Panel de Administración</h2>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-red-100">
+              Administrador: {user?.name}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              className="text-red-600 bg-white hover:bg-red-50"
             >
               <LogOut className="h-4 w-4 mr-2" />
               Salir

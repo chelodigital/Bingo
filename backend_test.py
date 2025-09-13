@@ -302,27 +302,31 @@ def main():
     # Test sequence
     print("\n📋 BASIC API TESTS")
     tester.test_root_endpoint()
+    tester.test_game_stats()
+    tester.test_game_instructions()
+    
+    print("\n🔐 AUTHENTICATION TESTS")
+    admin_login_success = tester.test_admin_login()
+    user_reg_success = tester.test_user_registration()
+    if user_reg_success:
+        tester.test_get_current_user()
     
     print("\n🎯 CARD MANAGEMENT TESTS")
-    tester.test_generate_cards(10)
-    success, available_cards = tester.test_get_available_cards()
+    if user_reg_success:
+        success, available_cards = tester.test_get_available_cards()
+        tester.test_get_random_cards()
     
     print("\n💳 PURCHASE FLOW TESTS")
-    if available_cards:
-        purchase_success, session_id = tester.test_create_purchase()
-        if session_id:
-            tester.test_purchase_status(session_id)
-    else:
-        print("⚠️ Skipping purchase tests - no available cards")
-    
-    print("\n🎮 GAME MANAGEMENT TESTS")
-    tester.test_create_game()
-    tester.test_get_active_games()
-    tester.test_draw_number()
-    tester.test_game_winners()
+    if user_reg_success:
+        purchase_success = tester.test_create_purchase()
+        if purchase_success:
+            tester.test_purchase_status()
+        tester.test_user_cards()
     
     print("\n👨‍💼 ADMIN TESTS")
-    tester.test_admin_sales()
+    if admin_login_success:
+        tester.test_admin_dashboard()
+        tester.test_admin_draw_number()
     
     # Final results
     print("\n" + "=" * 50)

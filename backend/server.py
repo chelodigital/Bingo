@@ -1403,7 +1403,7 @@ async def check_for_winners_with_auto_stop(game_id: str, drawn_numbers: List[int
         card = BingoCard(**card_data)
         
         # Get user info
-        purchase = await db.purchases.find_one({"card_ids": card.id, "payment_status": "paid"})
+        purchase = await db.purchases.find_one({"card_ids": {"$in": [card.id]}, "payment_status": "paid"})
         if not purchase:
             continue
         

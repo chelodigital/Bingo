@@ -926,7 +926,7 @@ const AdminPanel = () => {
               </div>
             )}
             
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <Button
                 onClick={drawNumber}
                 disabled={drawingNumber || dashboardData.current_game?.is_completed}
@@ -943,6 +943,39 @@ const AdminPanel = () => {
               >
                 Completar Partida
               </Button>
+            </div>
+            
+            <div className="mt-4 pt-4 border-t">
+              <h4 className="font-semibold mb-2">Generar Cartones Adicionales:</h4>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={() => generateMoreCards(100)}
+                  variant="outline"
+                  size="sm"
+                  className="bg-blue-50 hover:bg-blue-100"
+                >
+                  +100 Cartones
+                </Button>
+                <Button
+                  onClick={() => generateMoreCards(500)}
+                  variant="outline"
+                  size="sm"
+                  className="bg-green-50 hover:bg-green-100"
+                >
+                  +500 Cartones
+                </Button>
+                <Button
+                  onClick={() => generateMoreCards(1000)}
+                  variant="outline"
+                  size="sm"
+                  className="bg-purple-50 hover:bg-purple-100"
+                >
+                  +1000 Cartones
+                </Button>
+              </div>
+              <p className="text-xs text-gray-600 mt-2">
+                Genera cartones adicionales con combinaciones únicas
+              </p>
             </div>
           </CardContent>
         </Card>

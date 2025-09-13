@@ -1051,6 +1051,71 @@ async def admin_generate_more_cards(count: int, current_admin: User = Depends(ge
         "ending_number": start_number + count - 1
     }
 
+@api_router.post("/admin/restart-game")
+async def admin_restart_game(current_admin: User = Depends(get_current_admin_user)):
+    """Restart/create a new game"""
+    current_game = await get_or_create_active_game()
+    
+    # Complete current game if it's not already completed
+    if not current_game.is_completed:
+        # Get all winners
+        line_winners = await db.winners.find({"game_id": current_game.id, "prize_type": "line"}).to_list(1000)
+        full_card_winners = await db.winners.find({"game_id": current_game.id, "prize_type": "full_card"}).to_list(1000)
+        
+        # Calculate final prize amounts
+        line_prize_pool, full_card_prize_pool = await calculate_prize_amounts(current_game.id)
+        
+        # Distribute line prizes
+        if line_winners:
+            line_prize_per_winner = line_prize_pool / len(line_winners)
+            for winner in line_winners:
+                await db.winners.update_one(
+                    {"id": winner["id"]},
+                    {"$set": {"prize_amount": line_prize_per_winner}}
+                )
+        
+        # Distribute full card prizes
+        if full_card_winners:
+            full_card_prize_per_winner = full_card_prize_pool / len(full_card_winners)
+            for winner in full_card_winners:
+                await db.winners.update_one(
+                    {"id": winner["id"]},
+                    {"$set": {"prize_amount": full_card_prize_per_winner}}
+                )
+        
+        # Mark current game as completed
+        await db.games.update_one(
+            {"id": current_game.id},
+            {
+                "$set": {
+                    "is_completed": True,
+                    "is_active": False,
+                    "finished_at": datetime.now(timezone.utc),
+                    "line_prize_amount": line_prize_pool,
+                    "full_card_prize_amount": full_card_prize_pool,
+                    "admin_profit": current_game.total_sales * (ADMIN_PROFIT_PERCENTAGE / 100),
+                    "line_winners_count": len(line_winners),
+                    "full_card_winners_count": len(full_card_winners)
+                }
+            }
+        )
+    
+    # Create new game
+    new_game_name = f"Partida {datetime.now().strftime('%Y%m%d-%H%M')}"
+    new_game = Game(name=new_game_name)
+    await db.games.insert_one(new_game.model_dump())
+    
+    # Generate cards for new game
+    await generate_cards_for_game(new_game.id, TOTAL_CARDS)
+    
+    return {
+        "message": "New game created successfully",
+        "old_game_id": current_game.id,
+        "new_game_id": new_game.id,
+        "new_game_name": new_game_name,
+        "cards_generated": TOTAL_CARDS
+    }
+
 @api_router.post("/admin/complete-game")
 async def admin_complete_game(current_admin: User = Depends(get_current_admin_user)):
     """Complete current game and distribute prizes"""

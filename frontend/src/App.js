@@ -1024,6 +1024,21 @@ const AdminPanel = () => {
     }
   };
 
+  const restartGame = async () => {
+    if (!confirm('¿Estás seguro de que quieres reiniciar el juego? Se completará la partida actual y se creará una nueva.')) {
+      return;
+    }
+
+    try {
+      const response = await axios.post(`${API}/admin/restart-game`);
+      alert(`¡Nuevo juego creado!\nPartida: ${response.data.new_game_name}\nCartones generados: ${response.data.cards_generated}`);
+      fetchDashboardData(); // Refresh data
+    } catch (error) {
+      console.error('Error restarting game:', error);
+      alert('Error al reiniciar juego: ' + (error.response?.data?.detail || 'Error desconocido'));
+    }
+  };
+
   const handleGameResponse = (data) => {
     let message = `¡Número sorteado: ${data.drawn_number}!\n`;
     message += `Total números: ${data.total_drawn}/90\n`;
@@ -1035,14 +1050,14 @@ const AdminPanel = () => {
         data.winner_details.forEach(winner => {
           message += `- ${winner.customer_name} (${winner.card_number})\n`;
         });
-        message += `\n¡EL JUEGO SE HA DETENIDO AUTOMÁTICAMENTE!`;
+        message += `\n¡EL JUEGO SE HA COMPLETADO AUTOMÁTICAMENTE!`;
       } else if (data.stop_reason === 'line') {
         message += `\n🏆 ¡LÍNEA GANADORA! 🏆\n`;
         message += `Ganadores de línea:\n`;
         data.winner_details.forEach(winner => {
           message += `- ${winner.customer_name} (${winner.card_number})\n`;
         });
-        message += `\n¡EL JUEGO SE HA DETENIDO AUTOMÁTICAMENTE!`;
+        message += `\n¡PUEDES CONTINUAR PARA EL PREMIO PRINCIPAL!`;
       }
       
       setGameNotification({
@@ -1050,6 +1065,15 @@ const AdminPanel = () => {
         winners: data.winner_details,
         message: message
       });
+    } else if (data.game_paused) {
+      if (data.stop_reason === 'line') {
+        message += `\n🏆 ¡LÍNEA GANADORA! 🏆\n`;
+        message += `Ganadores de línea:\n`;
+        data.winner_details.forEach(winner => {
+          message += `- ${winner.customer_name} (${winner.card_number})\n`;
+        });
+        message += `\n¡CONTINÚA PARA EL PREMIO PRINCIPAL!`;
+      }
     } else if (data.new_winners > 0) {
       message += `\nNuevos ganadores: ${data.new_winners}`;
     }

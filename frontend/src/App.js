@@ -1426,8 +1426,9 @@ const AdminPanel = () => {
         </div>
 
         <Tabs defaultValue="customers" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="customers">Clientes y Cartones</TabsTrigger>
+            <TabsTrigger value="admin-cards">Mis Cartones</TabsTrigger>
             <TabsTrigger value="winners">Ganadores</TabsTrigger>
             <TabsTrigger value="money">Distribución Dinero</TabsTrigger>
             <TabsTrigger value="purchases">Compras Recientes</TabsTrigger>

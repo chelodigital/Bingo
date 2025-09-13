@@ -202,6 +202,10 @@ class CreateGameRequest(BaseModel):
 class DrawNumberRequest(BaseModel):
     game_id: str
 
+class ManualDrawRequest(BaseModel):
+    game_id: str
+    number: int
+
 class AdminCreateRequest(BaseModel):
     admin_email: EmailStr
     admin_name: str

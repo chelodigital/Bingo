@@ -1164,33 +1164,41 @@ async def admin_get_my_cards(current_admin: User = Depends(get_current_admin_use
     current_game = await get_or_create_active_game()
     
     # Get admin's cards
-    admin_cards = await db.bingo_cards.find({
+    admin_cards_raw = await db.bingo_cards.find({
         "game_id": current_game.id,
         "customer_email": current_admin.email,
         "is_sold": True
     }).to_list(1000)
     
+    admin_cards = []
+    
     # Check for wins on admin cards
-    for card in admin_cards:
-        # Check if won
-        line_win = check_line_win(card["numbers"], current_game.drawn_numbers)
-        full_card_win = check_full_card_win(card["numbers"], current_game.drawn_numbers)
+    for card_data in admin_cards_raw:
+        # Convert to BingoCard object to handle serialization
+        card = BingoCard(**card_data)
         
-        card["has_line_win"] = line_win
-        card["has_full_card_win"] = full_card_win
+        # Check if won
+        line_win = check_line_win(card.numbers, current_game.drawn_numbers)
+        full_card_win = check_full_card_win(card.numbers, current_game.drawn_numbers)
         
         # Get actual winnings
         winner_line = await db.winners.find_one({
-            "card_id": card["id"],
+            "card_id": card.id,
             "prize_type": "line"
         })
         winner_full = await db.winners.find_one({
-            "card_id": card["id"],
+            "card_id": card.id,
             "prize_type": "full_card"
         })
         
-        card["line_prize_won"] = winner_line["prize_amount"] if winner_line else 0.0
-        card["full_card_prize_won"] = winner_full["prize_amount"] if winner_full else 0.0
+        # Create serializable card dict
+        card_dict = card.model_dump()
+        card_dict["has_line_win"] = line_win
+        card_dict["has_full_card_win"] = full_card_win
+        card_dict["line_prize_won"] = winner_line["prize_amount"] if winner_line else 0.0
+        card_dict["full_card_prize_won"] = winner_full["prize_amount"] if winner_full else 0.0
+        
+        admin_cards.append(card_dict)
     
     return {
         "admin_cards": admin_cards,

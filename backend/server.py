@@ -1121,7 +1121,7 @@ async def admin_generate_more_cards(count: int, current_admin: User = Depends(ge
 
 @api_router.post("/admin/restart-game")
 async def admin_restart_game(current_admin: User = Depends(get_current_admin_user)):
-    """Restart/create a new game"""
+    """Restart/create a new game (can be called at any time)"""
     current_game = await get_or_create_active_game()
     
     # Complete current game if it's not already completed
@@ -1168,9 +1168,20 @@ async def admin_restart_game(current_admin: User = Depends(get_current_admin_use
             }
         )
     
-    # Create new game
+    # Create new game with zero numbers drawn
     new_game_name = f"Partida {datetime.now().strftime('%Y%m%d-%H%M')}"
-    new_game = Game(name=new_game_name)
+    new_game = Game(
+        name=new_game_name,
+        drawn_numbers=[],  # Start with zero numbers drawn
+        is_active=True,
+        is_completed=False,
+        total_sales=0.0,
+        line_prize_amount=0.0,
+        full_card_prize_amount=0.0,
+        admin_profit=0.0,
+        line_winners_count=0,
+        full_card_winners_count=0
+    )
     await db.games.insert_one(new_game.model_dump())
     
     # Generate cards for new game
@@ -1181,7 +1192,8 @@ async def admin_restart_game(current_admin: User = Depends(get_current_admin_use
         "old_game_id": current_game.id,
         "new_game_id": new_game.id,
         "new_game_name": new_game_name,
-        "cards_generated": TOTAL_CARDS
+        "cards_generated": TOTAL_CARDS,
+        "numbers_drawn": 0  # Confirm zero numbers drawn
     }
 
 @api_router.post("/admin/complete-game")

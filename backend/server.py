@@ -348,11 +348,21 @@ async def get_or_create_active_game() -> Game:
     return game
 
 async def generate_cards_for_game(game_id: str, count: int):
-    """Generate cards for a specific game"""
+    """Generate unique cards for a specific game"""
     cards = []
+    existing_cards_set = set()
+    
+    # Get existing cards for this game to avoid duplicates
+    existing_cards = await db.bingo_cards.find({"game_id": game_id}).to_list(10000)
+    for card in existing_cards:
+        card_signature = tuple(tuple(row) for row in card["numbers"])
+        existing_cards_set.add(card_signature)
+    
+    print(f"Generating {count} unique bingo cards for game {game_id}...")
+    
     for i in range(count):
-        card_number = f"BINGO-{i+1:03d}"
-        numbers = generate_bingo_card()
+        card_number = f"BINGO-{i+1:04d}"  # Changed to 4 digits for larger numbers
+        numbers = generate_unique_bingo_card(existing_cards_set)
         
         card = BingoCard(
             card_number=card_number,
@@ -360,9 +370,20 @@ async def generate_cards_for_game(game_id: str, count: int):
             game_id=game_id
         )
         cards.append(card.model_dump())
+        
+        # Progress indicator for large batches
+        if (i + 1) % 100 == 0:
+            print(f"Generated {i + 1}/{count} cards...")
     
     if cards:
-        await db.bingo_cards.insert_many(cards)
+        # Insert in batches for better performance
+        batch_size = 100
+        for i in range(0, len(cards), batch_size):
+            batch = cards[i:i + batch_size]
+            await db.bingo_cards.insert_many(batch)
+            print(f"Inserted batch {i//batch_size + 1}/{(len(cards) + batch_size - 1)//batch_size}")
+    
+    print(f"Successfully generated {len(cards)} unique cards!")
 
 # Authentication Routes
 @api_router.post("/auth/register", response_model=Token)

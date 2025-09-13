@@ -574,6 +574,35 @@ const HomePage = () => {
                   ))}
                 </div>
                 
+                {/* Pagination Controls */}
+                {!isRandom && totalPages > 1 && (
+                  <div className="flex justify-center items-center gap-4 mt-6">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCurrentPage(prev => Math.max(1, prev - 1));
+                      }}
+                      disabled={currentPage === 1}
+                    >
+                      Anterior
+                    </Button>
+                    
+                    <span className="text-sm text-gray-600">
+                      Página {currentPage} de {totalPages} ({totalAvailable} cartones disponibles)
+                    </span>
+                    
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCurrentPage(prev => Math.min(totalPages, prev + 1));
+                      }}
+                      disabled={currentPage === totalPages}
+                    >
+                      Siguiente
+                    </Button>
+                  </div>
+                )}
+                
                 {cardsToShow.length === 0 && (
                   <div className="text-center py-8 text-gray-500">
                     No hay cartones disponibles en este momento.

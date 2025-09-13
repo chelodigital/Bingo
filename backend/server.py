@@ -607,16 +607,18 @@ async def create_purchase(request: PurchaseRequest, current_user: User = Depends
     
     # Get available cards (random or first available)
     if request.is_random:
+        # For random selection, get more cards to choose from
         available_cards = await db.bingo_cards.find({
             "game_id": current_game.id,
             "is_sold": False
-        }).to_list(1000)
+        }).to_list(min(request.card_count * 5, 5000))  # Get 5x the needed amount or max 5000
         
         if len(available_cards) < request.card_count:
             raise HTTPException(status_code=400, detail=f"Only {len(available_cards)} cards available")
         
         selected_cards = random.sample(available_cards, request.card_count)
     else:
+        # For sequential selection, just get the exact amount needed
         selected_cards = await db.bingo_cards.find({
             "game_id": current_game.id,
             "is_sold": False

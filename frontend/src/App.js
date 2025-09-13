@@ -826,7 +826,7 @@ const AdminPanel = () => {
     setDrawingNumber(true);
     try {
       const response = await axios.post(`${API}/admin/draw-number`);
-      alert(`¡Número sorteado: ${response.data.drawn_number}!\nNuevos ganadores: ${response.data.new_winners}`);
+      handleGameResponse(response.data);
       fetchDashboardData(); // Refresh data
     } catch (error) {
       console.error('Error drawing number:', error);
@@ -834,6 +834,64 @@ const AdminPanel = () => {
     } finally {
       setDrawingNumber(false);
     }
+  };
+
+  const drawManualNumber = async () => {
+    const number = parseInt(manualNumber);
+    if (!number || number < 1 || number > 90) {
+      alert('Por favor ingresa un número válido entre 1 y 90');
+      return;
+    }
+
+    setDrawingNumber(true);
+    try {
+      const response = await axios.post(`${API}/admin/manual-draw`, {
+        game_id: dashboardData?.current_game?.id,
+        number: number
+      });
+      
+      handleGameResponse(response.data);
+      setManualNumber("");
+      fetchDashboardData(); // Refresh data
+    } catch (error) {
+      console.error('Error drawing manual number:', error);
+      alert('Error al ingresar número: ' + (error.response?.data?.detail || 'Error desconocido'));
+    } finally {
+      setDrawingNumber(false);
+    }
+  };
+
+  const handleGameResponse = (data) => {
+    let message = `¡Número sorteado: ${data.drawn_number}!\n`;
+    message += `Total números: ${data.total_drawn}/90\n`;
+    
+    if (data.game_stopped) {
+      if (data.stop_reason === 'full_card') {
+        message += `\n🎉 ¡CARTÓN COMPLETO! 🎉\n`;
+        message += `Ganadores del premio principal:\n`;
+        data.winner_details.forEach(winner => {
+          message += `- ${winner.customer_name} (${winner.card_number})\n`;
+        });
+        message += `\n¡EL JUEGO SE HA DETENIDO AUTOMÁTICAMENTE!`;
+      } else if (data.stop_reason === 'line') {
+        message += `\n🏆 ¡LÍNEA GANADORA! 🏆\n`;
+        message += `Ganadores de línea:\n`;
+        data.winner_details.forEach(winner => {
+          message += `- ${winner.customer_name} (${winner.card_number})\n`;
+        });
+        message += `\n¡EL JUEGO SE HA DETENIDO AUTOMÁTICAMENTE!`;
+      }
+      
+      setGameNotification({
+        type: data.stop_reason,
+        winners: data.winner_details,
+        message: message
+      });
+    } else if (data.new_winners > 0) {
+      message += `\nNuevos ganadores: ${data.new_winners}`;
+    }
+    
+    alert(message);
   };
 
   const generateMoreCards = async (count) => {

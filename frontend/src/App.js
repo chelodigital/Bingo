@@ -1155,7 +1155,7 @@ const AdminPanel = () => {
 
     try {
       const cardIds = selectedCards.map(card => card.id);
-      const response = await axios.post(`${API}/admin/take-cards`, cardIds);
+      const response = await axios.post(`${API}/admin/take-cards`, { card_ids: cardIds });
       
       alert(`¡Cartones tomados exitosamente!\n${response.data.message}\nCartones: ${response.data.card_numbers.join(', ')}`);
       

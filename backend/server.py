@@ -578,8 +578,8 @@ async def get_available_cards(page: int = 1, limit: int = 50, current_user: User
 @api_router.get("/cards/random/{count}")
 async def get_random_cards(count: int, current_user: User = Depends(get_current_user)):
     """Get random available cards"""
-    if count < 1 or count > 50:
-        raise HTTPException(status_code=400, detail="Count must be between 1 and 50")
+    if count < 1 or count > 200:
+        raise HTTPException(status_code=400, detail="Count must be between 1 and 200")
     
     current_game = await get_or_create_active_game()
     

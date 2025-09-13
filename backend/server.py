@@ -829,11 +829,71 @@ async def get_admin_dashboard(current_admin: User = Depends(get_current_admin_us
     # Get sales data
     total_sales = current_game.total_sales
     cards_sold = await db.bingo_cards.count_documents({"game_id": current_game.id, "is_sold": True})
+    cards_available = await db.bingo_cards.count_documents({"game_id": current_game.id, "is_sold": False})
+    total_cards_generated = await db.bingo_cards.count_documents({"game_id": current_game.id})
     total_users = await db.users.count_documents({"is_admin": False})
     
     # Calculate prizes
     line_prize_pool, full_card_prize_pool = await calculate_prize_amounts(current_game.id)
     admin_profit = total_sales * (ADMIN_PROFIT_PERCENTAGE / 100)
+    
+    # Get detailed customer info with their cards
+    sold_cards_with_customers = await db.bingo_cards.find({
+        "game_id": current_game.id,
+        "is_sold": True
+    }).to_list(1000)
+    
+    # Get customer purchase details
+    customers_with_cards = {}
+    for card in sold_cards_with_customers:
+        email = card["customer_email"]
+        if email not in customers_with_cards:
+            # Get customer info
+            purchase = await db.purchases.find_one({
+                "game_id": current_game.id,
+                "customer_email": email,
+                "payment_status": "paid"
+            })
+            if purchase:
+                customers_with_cards[email] = {
+                    "name": purchase["customer_name"],
+                    "email": email,
+                    "cards": [],
+                    "total_paid": 0
+                }
+        
+        if email in customers_with_cards:
+            customers_with_cards[email]["cards"].append({
+                "card_number": card["card_number"],
+                "card_id": card["id"],
+                "numbers": card["numbers"]
+            })
+    
+    # Calculate total paid per customer
+    purchases = await db.purchases.find({
+        "game_id": current_game.id,
+        "payment_status": "paid"
+    }).to_list(1000)
+    
+    for purchase in purchases:
+        email = purchase["customer_email"]
+        if email in customers_with_cards:
+            customers_with_cards[email]["total_paid"] += purchase["total_amount"]
+    
+    # Get winners info
+    winners = await db.winners.find({"game_id": current_game.id}).to_list(1000)
+    winners_detailed = []
+    for winner in winners:
+        card = await db.bingo_cards.find_one({"id": winner["card_id"]})
+        if card:
+            winners_detailed.append({
+                "customer_name": winner["customer_name"],
+                "customer_email": winner["customer_email"],
+                "card_number": card["card_number"],
+                "prize_type": winner["prize_type"],
+                "prize_amount": winner["prize_amount"],
+                "winning_numbers": winner["winning_numbers"]
+            })
     
     # Get recent purchases
     recent_purchases = await db.purchases.find({
@@ -846,13 +906,26 @@ async def get_admin_dashboard(current_admin: User = Depends(get_current_admin_us
         "stats": {
             "total_sales": total_sales,
             "cards_sold": cards_sold,
-            "cards_available": TOTAL_CARDS - cards_sold,
+            "cards_available": cards_available,
+            "total_cards_generated": total_cards_generated,
             "total_users": total_users,
             "line_prize_pool": line_prize_pool,
             "full_card_prize_pool": full_card_prize_pool,
-            "admin_profit": admin_profit
+            "admin_profit": admin_profit,
+            "sales_percentage": (cards_sold / total_cards_generated * 100) if total_cards_generated > 0 else 0
         },
-        "recent_purchases": recent_purchases
+        "customers_with_cards": list(customers_with_cards.values()),
+        "winners": winners_detailed,
+        "recent_purchases": recent_purchases,
+        "money_distribution": {
+            "total_collected": total_sales,
+            "line_prize_pool": line_prize_pool,
+            "full_card_prize_pool": full_card_prize_pool,
+            "admin_profit": admin_profit,
+            "line_prize_percentage": 40,
+            "full_card_prize_percentage": 60,
+            "admin_profit_percentage": 20
+        }
     }
 
 @api_router.post("/admin/draw-number")

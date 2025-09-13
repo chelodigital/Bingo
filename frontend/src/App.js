@@ -116,19 +116,23 @@ const AuthProvider = ({ children }) => {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
-const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = null, hasLineWin = false, hasFullCardWin = false, linePrize = 0, fullCardPrize = 0 }) => {
+const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = null, hasLineWin = false, hasFullCardWin = false, linePrize = 0, fullCardPrize = 0, drawnNumbers = [], isLive = false }) => {
   const totalPrize = linePrize + fullCardPrize;
   
   return (
     <div 
-      className={`bg-white border-2 rounded-lg p-4 cursor-pointer transition-all relative ${
+      className={`bg-white border-2 rounded-lg p-4 transition-all relative ${
+        onClick ? 'cursor-pointer' : ''
+      } ${
         isSelected ? 'border-emerald-500 shadow-lg' : 'border-gray-200 hover:border-emerald-300'
+      } ${
+        hasLineWin || hasFullCardWin ? 'ring-4 ring-yellow-300 shadow-xl' : ''
       }`}
       onClick={onClick}
     >
       {(hasLineWin || hasFullCardWin) && (
         <div className="absolute -top-2 -right-2 z-10">
-          <Badge className="bg-yellow-500 text-yellow-900 font-bold">
+          <Badge className="bg-yellow-500 text-yellow-900 font-bold animate-pulse">
             ¡GANADOR! €{totalPrize.toFixed(2)}
           </Badge>
         </div>
@@ -140,24 +144,31 @@ const BingoCardDisplay = ({ numbers, cardNumber, isSelected = false, onClick = n
         </Badge>
         {(hasLineWin || hasFullCardWin) && (
           <div className="mt-1 text-xs">
-            {hasLineWin && <div className="text-blue-600">Línea: €{linePrize.toFixed(2)}</div>}
-            {hasFullCardWin && <div className="text-purple-600">Cartón: €{fullCardPrize.toFixed(2)}</div>}
+            {hasLineWin && <div className="text-blue-600 font-bold">🏆 Línea: €{linePrize.toFixed(2)}</div>}
+            {hasFullCardWin && <div className="text-purple-600 font-bold">🎉 Cartón: €{fullCardPrize.toFixed(2)}</div>}
           </div>
         )}
       </div>
       
       <div className="grid grid-cols-9 gap-1 text-xs">
         {numbers.map((row, rowIndex) => 
-          row.map((number, colIndex) => (
-            <div
-              key={`${rowIndex}-${colIndex}`}
-              className={`h-8 w-8 flex items-center justify-center border border-gray-300 rounded text-center font-semibold ${
-                number === 0 ? 'bg-gray-100' : 'bg-emerald-50 text-emerald-800'
-              }`}
-            >
-              {number === 0 ? '' : number}
-            </div>
-          ))
+          row.map((number, colIndex) => {
+            const isDrawn = isLive && drawnNumbers.includes(number) && number !== 0;
+            return (
+              <div
+                key={`${rowIndex}-${colIndex}`}
+                className={`h-8 w-8 flex items-center justify-center border border-gray-300 rounded text-center font-semibold transition-all ${
+                  number === 0 
+                    ? 'bg-gray-100' 
+                    : isDrawn 
+                      ? 'bg-yellow-400 text-yellow-900 shadow-lg transform scale-105 font-bold animate-pulse' 
+                      : 'bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {number === 0 ? '' : number}
+              </div>
+            );
+          })
         )}
       </div>
     </div>

@@ -130,6 +130,7 @@ class BingoCard(BaseModel):
     sold_at: Optional[datetime] = None
     customer_email: Optional[str] = None
     game_id: Optional[str] = None
+    is_admin_card: bool = False  # Flag to identify admin cards
 
 class Purchase(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))

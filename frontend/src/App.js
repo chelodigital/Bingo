@@ -466,8 +466,10 @@ const HomePage = () => {
       const isSelected = prev.find(c => c.id === card.id);
       if (isSelected) {
         return prev.filter(c => c.id !== card.id);
-      } else if (prev.length < 50) {
+      } else if (prev.length < 200) {  // Increased limit
         return [...prev, card];
+      } else {
+        setError("Máximo 200 cartones por compra");
       }
       return prev;
     });

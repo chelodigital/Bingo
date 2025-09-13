@@ -1057,6 +1057,7 @@ async def admin_manual_draw(request: ManualDrawRequest, current_admin: User = De
         "new_winners": len(winners_result["new_winners"]),
         "winners": winners_result["new_winners"],
         "game_stopped": winners_result["game_stopped"],
+        "game_paused": winners_result["game_paused"],
         "stop_reason": winners_result["stop_reason"],
         "winner_details": winners_result["winner_details"]
     }
